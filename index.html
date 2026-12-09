@@ -77,6 +77,7 @@ body.blind section.panel.full{visibility:hidden}
 .modeBtn.on{background:#2f7d57;border-color:#2f7d57;color:#fff;font-weight:600}
 #ringBtn.on{background:#b4443c;border-color:#b4443c}
 #blindBtn.on{background:#6a5acd;border-color:#6a5acd}
+#beepBtn.on{background:#b07a1e;border-color:#b07a1e}
 .graph-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 kbd{border:1px solid #3a404b;border-radius:4px;padding:0 4px;font-size:11px;color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -126,6 +127,7 @@ tr.wrong td{color:var(--muted)}
   <button id="ringBtn" class="modeBtn" title="グラフを流し、ログと振り返り用の音を記録します。オフの間もチューナーは動いています">記録: オフ</button>
   <span class="legend"><kbd>Space</kbd> で記録の開始・停止</span>
   <button id="blindBtn" class="modeBtn" title="弾いている間はメーターを表示しません(エラー音も鳴りません)。記録を止めて振り返りの再生をすると、その位置の音程をメーターに表示します">ブラインド: オフ</button>
+  <button id="beepBtn" class="modeBtn" title="閾値を超えてずれたときに鳴らす音(高い音=シャープ・低い音=フラット)">エラー音: オフ</button>
   <span id="status">停止中</span>
   <label id="devWrap">入力 <select id="device"><option value="">既定</option></select></label>
   <button id="settingsBtn">⚙ 設定</button>
@@ -151,6 +153,8 @@ tr.wrong td{color:var(--muted)}
       <span class="legend">音程の推移。中央線が0セント、点線が閾値です。マウスを乗せる(スマホはタップする)とその位置の音程を表示します。ドラッグ・スワイプ・横スクロールで過去に移動でき、ダブルクリック(ダブルタップ)で最新に戻ります。停止中はグラフも止まります。
         <span id="reviewHint" hidden><br>振り返り:グラフをクリック(タップ)で位置を選択・<kbd>Enter</kbd> または「選択位置から再生」で再生/停止・<kbd>Home</kbd> または「先頭へ」で直前の演奏の先頭へ・<kbd>←</kbd><kbd>→</kbd> で1秒移動(<kbd>Shift</kbd>で0.2秒)・<kbd>Space</kbd> で入力に戻る</span></span>
       <button id="rvHeadBtn" class="mini" hidden>⏮ 先頭へ</button>
+      <button id="rvTailBtn" class="mini" hidden title="直近5秒の位置へ移動します">最新へ ⏭</button>
+      <button id="ringClearBtn" class="mini" hidden title="振り返り用に保持している音とグラフを消します(ログは消えません)">振り返りを消去</button>
       <button id="rvPlayBtn" class="mini" hidden>▶ 選択位置から再生</button>
       <button id="graphLatest" class="mini" hidden>最新に戻る ▶</button>
       <label class="legend">縦の範囲
@@ -605,7 +609,7 @@ function bindSettings(){
   });
   num(el.a4,'a4',415,466); num(el.thr,'thr',1,49); num(el.volDb,'volDb',-90,-10); num(el.clarity,'clarity',0.5,0.99);
   const sel = (input, key, after) => input.addEventListener('change', () => { S[key] = input.value; saveSettings(); if (after) after(); });
-  el.beepOn.addEventListener('change', () => { S.beepOn = el.beepOn.value === '1'; saveSettings(); });
+  el.beepOn.addEventListener('change', () => { S.beepOn = el.beepOn.value === '1'; saveSettings(); updateBeepBtn(); });
   sel(el.beepMode, 'beepMode');
   sel(el.sortBy, 'sortBy', renderTables);
   sel(el.groupBy, 'groupBy', renderTables);
@@ -2411,6 +2415,22 @@ function rvToStart(){
   rvSetCursor(runStartVt === null ? a : Math.max(a, runStartVt));
   gview.follow = false; gview.end = rv.cursor + graphMs() * 0.9; gview.lastCursor = rv.cursor;
 }
+// 最新の位置(保持している最後の5秒の頭)へ移動し、最新の表示に戻す
+function rvToTail(){
+  if (!reviewAvailable()) return;
+  const [a, b] = reviewRange();
+  rvSetCursor(Math.max(a, b - 5000));
+  gview.follow = true; gview.lastCursor = rv.cursor;
+}
+// 振り返り用に保持している音とグラフを消す(ログ・集計・録音はそのまま)
+function ringClear(){
+  if (!ring.buf || !confirm('振り返り用に保持している音とグラフを消します。ログと録音は消えません。よろしいですか？')) return;
+  rvStop(); rv.cursor = null;
+  ring.buf.fill(0); ring.total = 0; recStartSample = 0;
+  clockMap.length = 0; graphPts.length = 0; runStartVt = null;
+  gview.follow = true;
+  el.status.textContent = '振り返り用の音とグラフを消しました';
+}
 function rvToggle(){ rv.playing ? rvStop() : rvPlay(); }
 // 再生中はカーソルを再生位置に合わせて進める
 function rvUpdate(){
@@ -2454,7 +2474,8 @@ function updateReviewUI(){
   $('reviewHint').hidden = !reviewAvailable();
   const btn = $('rvPlayBtn'), label = rv.playing ? '■ 停止' : '▶ 選択位置から再生';
   btn.hidden = !reviewAvailable();
-  $('rvHeadBtn').hidden = !reviewAvailable();
+  $('rvHeadBtn').hidden = !reviewAvailable(); $('rvTailBtn').hidden = !reviewAvailable();
+  $('ringClearBtn').hidden = recOn || !ok;
   if (btn.textContent !== label) btn.textContent = label;
 }
 
@@ -3118,7 +3139,7 @@ $('resetSettings').addEventListener('click', () => {
                'hideSlide','centsDigits','scope','viewMode','rcZoom','graphSec','meterStyle',
                'bpm','metroBeats','metroVol','metroLink','metroMute','yRange','source'];
   for (const id of ids){ const c = $(id); if (c && !c.disabled) c.value = S[id]; }
-  $('beepOn').value = S.beepOn ? '1' : '0';
+  $('beepOn').value = S.beepOn ? '1' : '0'; updateBeepBtn();
   showTaskType(); updateDrone(); renderTables(); renderTask(); applyMeterStyle(); applyBlind();
 });
 
@@ -3147,6 +3168,11 @@ trackHover(el.graph);
 $('graphLatest').addEventListener('click', graphToLatest);
 $('rvPlayBtn').addEventListener('click', e => { rvToggle(); e.currentTarget.blur(); });
 $('rvHeadBtn').addEventListener('click', e => { rvToStart(); e.currentTarget.blur(); });
+$('rvTailBtn').addEventListener('click', e => { rvToTail(); e.currentTarget.blur(); });
+$('ringClearBtn').addEventListener('click', e => { ringClear(); e.currentTarget.blur(); });
+function updateBeepBtn(){ const b = $('beepBtn'); b.textContent = 'エラー音: ' + (S.beepOn ? 'オン' : 'オフ'); b.classList.toggle('on', !!S.beepOn); }
+$('beepBtn').addEventListener('click', e => { S.beepOn = !S.beepOn; el.beepOn.value = S.beepOn ? '1' : '0'; saveSettings(); updateBeepBtn(); e.currentTarget.blur(); });
+updateBeepBtn();
 applyBlind();
 trackHover(rcEl);
 fftPrepare(8192);   // 三角関数の表はページを開いたときに一度だけ計算して保持する
