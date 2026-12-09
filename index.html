@@ -44,7 +44,17 @@ input[type=number]{width:80px}
 #top.fan #mode{margin-left:0}
 canvas{width:100%;display:block;background:#101216;border-radius:6px}
 #meter{height:70px}
-#graph{height:220px;cursor:crosshair}
+#graph{height:220px;cursor:crosshair;touch-action:pan-y}
+/* ブラインドモード: 計測中は音程が分かる表示をすべて隠す */
+main > section.panel:first-child{position:relative}
+#blindMsg{display:none;position:absolute;left:12px;right:12px;top:12px;height:300px;align-items:center;justify-content:center;
+  flex-direction:column;gap:6px;border:1px dashed #3a404b;border-radius:8px;color:var(--muted);font-size:15px;text-align:center}
+body.blind #blindMsg{display:flex}
+body.blind #top, body.blind #graph, body.blind .graph-foot, body.blind #taskInfo, body.blind #taskResult,
+body.blind section.panel.full{visibility:hidden}
+.modeBtn.on{background:#2f7d57;border-color:#2f7d57;color:#fff;font-weight:600}
+#ringBtn.on{background:#b4443c;border-color:#b4443c}
+#blindBtn.on{background:#6a5acd;border-color:#6a5acd}
 .graph-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 kbd{border:1px solid #3a404b;border-radius:4px;padding:0 4px;font-size:11px;color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -54,6 +64,10 @@ td:first-child,th:first-child{text-align:left}
 .scroll{max-height:340px;overflow:auto}
 .sharp{color:var(--sharp)}.flat{color:var(--flat)}.ok{color:var(--ok)}.dim{color:var(--muted)}
 .tables{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#biasWrap{margin:4px 0 12px}
+#biasChart{width:100%;height:120px;display:block;cursor:default}
+#biasLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:4px}
+#biasLegend i{display:inline-block;vertical-align:middle;margin-right:4px}
 @media(max-width:1000px){.tables{grid-template-columns:1fr}}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .legend{color:var(--muted);font-size:12px}
@@ -86,13 +100,16 @@ tr.wrong td{color:var(--muted)}
 <body>
 <header>
   <h1>音程トレーナー</h1>
-  <button id="startBtn" class="primary">開始</button>
-  <span class="legend"><kbd>Space</kbd> で開始・停止</span>
+  <button id="micBtn" class="modeBtn" title="オフにするとマイクを閉じます(チューナーも止まります)">マイク: オン</button>
+  <button id="ringBtn" class="modeBtn" title="グラフを流し、ログと振り返り用の音を記録します。オフの間もチューナーは動いています">記録: オフ</button>
+  <span class="legend"><kbd>Space</kbd> で記録の開始・停止</span>
+  <button id="blindBtn" class="modeBtn" title="記録中は音程の表示を隠し、記録を止めたら演奏の先頭から振り返ります">ブラインド: オフ</button>
   <span id="status">停止中</span>
 </header>
 
 <main>
   <section class="panel">
+    <div id="blindMsg"><strong>ブラインドで記録中</strong><span>耳だけで合わせてください。記録を止める(またはSpace)と、演奏の先頭から振り返れます。</span></div>
     <div id="top" class="fan">
       <div id="readout">
         <div id="note">—</div>
@@ -104,8 +121,16 @@ tr.wrong td{color:var(--muted)}
     </div>
     <canvas id="graph"></canvas>
     <div class="graph-foot">
-      <span class="legend">音程の推移。中央線が0セント、点線が閾値です。マウスを乗せるとその位置の音程を表示します。停止中はグラフも止まります。
-        <span id="reviewHint" hidden><br>振り返り:グラフをクリックで位置を選択・<kbd>Enter</kbd> で再生/一時停止・<kbd>←</kbd><kbd>→</kbd> で1秒移動(<kbd>Shift</kbd>で0.2秒)・<kbd>Space</kbd> で入力に戻る</span></span>
+      <span class="legend">音程の推移。中央線が0セント、点線が閾値です。マウスを乗せる(スマホはタップする)とその位置の音程を表示します。ドラッグ・スワイプ・横スクロールで過去に移動でき、ダブルクリック(ダブルタップ)で最新に戻ります。停止中はグラフも止まります。
+        <span id="reviewHint" hidden><br>振り返り:グラフをクリック(タップ)で位置を選択・<kbd>Enter</kbd> または「選択位置から再生」で再生/停止・<kbd>Home</kbd> または「先頭へ」で直前の演奏の先頭へ・<kbd>←</kbd><kbd>→</kbd> で1秒移動(<kbd>Shift</kbd>で0.2秒)・<kbd>Space</kbd> で入力に戻る</span></span>
+      <button id="rvHeadBtn" class="mini" hidden>⏮ 先頭へ</button>
+      <button id="rvPlayBtn" class="mini" hidden>▶ 選択位置から再生</button>
+      <button id="graphLatest" class="mini" hidden>最新に戻る ▶</button>
+      <label class="legend">縦の範囲
+        <select id="yRange">
+          <option value="50">±50セント</option>
+          <option value="100">±100セント</option>
+        </select></label>
       <label class="legend">表示幅
         <select id="graphSec">
           <option value="5">5秒</option>
@@ -189,6 +214,25 @@ tr.wrong td{color:var(--muted)}
         <option value="R">右(IN2)</option>
       </select></div>
     <div class="hint">UR22のINPUT 2に挿した場合は「右(IN2)」が確実です。</div>
+    <div class="row"><label for="latency">音声処理の余裕</label>
+      <select id="latency">
+        <option value="playback">大きめ(途切れにくい)</option>
+        <option value="balanced">中</option>
+        <option value="interactive">小(反応が速い・途切れやすい)</option>
+      </select></div>
+    <div class="hint">振り返りや保存した音に「ぷつっ」という音が入るときは大きめにします。変更はページを開き直すと反映されます。</div>
+    <div class="row"><label for="dropFix">音の欠けのつなぎ目補正</label>
+      <select id="dropFix">
+        <option value="1">オン</option>
+        <option value="0">オフ</option>
+      </select></div>
+    <div class="hint">記録を止めたときに、音が欠けて「ぷつっ」となる箇所をなめらかにつなぎます(振り返りの再生とWAV保存に効きます)。オフでも欠けの回数は数えます。オフで記録したあとにオンにすると、直前の記録にも補正をかけます。</div>
+    <div class="row"><label for="source">入力の種類</label>
+      <select id="source">
+        <option value="inst">楽器</option>
+        <option value="voice">歌声</option>
+      </select></div>
+    <div class="hint">「歌声」にすると、大きなビブラートでも隣の音に切り替わりにくくなります。息の多い声で反応しにくいときは、「検出」の明瞭度の下限を0.75程度に下げてください。</div>
 
     <h2>録音</h2>
     <div class="row">
@@ -316,6 +360,12 @@ tr.wrong td{color:var(--muted)}
         <option value="30d">直近30日</option>
         <option value="all">全期間</option>
       </select>
+      <label class="legend" for="viewMode">練習の種類</label>
+      <select id="viewMode">
+        <option value="all">すべて</option>
+        <option value="vis">見ながら</option>
+        <option value="blind">ブラインド</option>
+      </select>
       <label class="legend" for="groupBy">集計の単位</label>
       <select id="groupBy">
         <option value="note">実音ごと</option>
@@ -336,11 +386,22 @@ tr.wrong td{color:var(--muted)}
       <button id="csvSessions">期間別集計をCSV保存</button>
       <button id="clearLog">すべての記録を消去</button>
     </div>
+    <div id="biasWrap">
+      <h2 id="biasTitle">どの音がどちらに偏っているか</h2>
+      <canvas id="biasChart"></canvas>
+      <div id="biasLegend">
+        <span><i style="width:14px;height:6px;border-radius:3px;background:var(--flat)"></i><i style="width:14px;height:6px;border-radius:3px;background:var(--sharp)"></i>平均のズレ(左=フラット・右=シャープ)</span>
+        <span><i style="width:16px;height:2px;background:#8b919c"></i>ばらつき(平均±1標準偏差)</span>
+        <span><i style="width:9px;height:9px;border:2px solid #e6e8ec;border-radius:50%"></i>着地の平均</span>
+        <span><i style="width:14px;height:8px;background:rgba(76,195,138,0.18)"></i>閾値の内側</span>
+        <span>薄い行は回数が5回未満(参考値)</span>
+      </div>
+    </div>
     <div class="tables">
       <div>
         <h2 id="sumTitle">実音ごとの集計</h2>
         <div class="scroll"><table id="sumTable">
-          <thead><tr><th id="sumKey">実音</th><th>回数</th><th>平均</th><th>ばらつき</th><th>着地</th><th>補正</th><th>超え率</th><th>正解</th></tr></thead>
+          <thead><tr><th id="sumKey">実音</th><th>回数</th><th>平均</th><th>ばらつき</th><th>着地</th><th>補正</th><th>超え率(♯・♭)</th><th>正解</th></tr></thead>
           <tbody></tbody></table></div>
       </div>
       <div>
@@ -372,9 +433,15 @@ const SCALES = {
 };
 const MIN_F = 28, MAX_F = 2000;     // 検出範囲 (Hz)
 const PEAK_K = 0.9;                 // MPM のピーク選択係数
+// 直前と同じ音からこの半音数以内なら同じ音のまま扱う(ビブラート対策)。
+// 楽器は60セント(着地のずれを正しい音として扱いやすい)、歌声は90セント(大きなビブラートでも切り替わらない)
+const noteHold = () => S.source === 'voice' ? 0.9 : 0.6;
+const HOLD_GAP_MS = 80;             // これより長く音が途切れたら、判定のゆとりをリセットする
+const OCTAVE_MARGIN = 0.02;         // 2倍の周期の一致がこれだけ強ければオクターブ上の取り違えとみなす
 const SMOOTH_MS = 350;              // 表示用の中央値の時間幅(同じ音が続いている範囲だけを使う)
 const SHORT_N = 2048;               // 高めの音に使う短い解析窓(サンプル数)
-const SHORT_MIN_F = 120;            // 短い窓を使う下限の周波数(Hz)。これより低い音は通常の窓で解析する
+const SHORT_CHECK_F = 120;           // これ以上は短い窓の結果をそのまま使う
+const SHORT_MIN_F = 68;             // 短い窓を使う下限の周波数(Hz)。これより低い音は通常の窓で解析する(D2以上は短い窓)
 // グラフ用に保持する時間。表示幅の最大(60秒)と振り返りの保持時間の長い方
 const graphKeepMs = () => Math.max(60000, parseFloat(S.ringSec) * 1000 + 1000);
 // グラフと表示用の時計。解析していない間は止まり、再開すると止まっていた時間を飛ばして続きから進む
@@ -388,11 +455,20 @@ const graphMs = () => parseFloat(S.graphSec) * 1000;
 const LAND_FROM = 40, LAND_TO = 120;// 着地を測る時間帯(弾き始めからのms)
 const SETTLE_MS = 120;              // これ以降を「安定した部分」とする
 const START_MS = 50;                // 音の開始と判断する継続時間
+const OCT_MERGE_MS = 80;            // 弾き始めのオクターブ違いを同じ音とみなす時間
 const CHANGE_MS = 60;               // 別の音に変わったと判断する継続時間
 const END_MS = 90;                  // 音の終了と判断する無音時間
 const ONSET_DB = 9;                 // 同じ音の弾き直しと判断する音量の跳ね上がり
+const ONSET_WIN_MS = 80;            // 跳ね上がりは、この時間内の最も小さい音量と比べる(短い消音のあとの弾き直しも拾う)
+const GAP_ONSET_DB = 5;             // 直前に音が途切れていた場合は、これだけ大きくなれば弾き直しとみなす(スタッカート)
 const MIN_SAMPLES = 5, MIN_STABLE_MS = 80; // 安定した部分で記録する条件
 const SHORT_MIN_SAMPLES = 3, SHORT_MIN_MS = 30; // 短い音として記録する最低条件(弾き始め40ms以降の値)
+const RELEASE_TRIM_MS = 50;         // 音が途切れて終わった音は、最後のこの時間(指を離すときの揺れが解析窓に入る部分)を除く
+const RELEASE_MIN_SAMPLES = 2;      // その場合に記録する最低の値の数
+const FLAT_RANGE = 20;              // 短い音で「音程がそろっている」とみなす幅(セント)
+const ATTACK_SKIP_MS = 15;          // 弾いた瞬間の雑音として使わない時間
+const ATTACK_HIDE_MS = 20;          // グラフで隠す弾いた瞬間の時間
+const TAIL_WITHIN_MS = 400, TAIL_DB = 4;   // 弾き始めからこの時間内に途切れ、ピークよりこれだけ小さく続く部分は余韻とみなす
 const BEEP_MUTE_MS = 140;           // エラー音の間は解析を止める
 const PRE_ROLL = 0.25, POST_ROLL = 0.3; // 録音再生の前後の余白(秒)
 const REF_SEC = 1.6;                // 参照音の長さ(秒)
@@ -403,8 +479,8 @@ const ANALYZE_HOP_SEC = 0.02;       // 読み込んだ録音を後から解析�
 
 /* ---------- 設定の保存 ---------- */
 const DEFAULTS = {a4:440, thr:10, beepOn:true, beepMode:'once', volDb:-58, clarity:0.85, channel:'mix',
-                  deviceId:'', sortBy:'pitch', groupBy:'note', refOct:'0', refVol:'0.16', droneNote:'4', droneOct:'1',
-                  recKbps:'64', recAuto:'1', rcZoom:'30', hideSlide:'1', centsDigits:'1', scope:'session', graphSec:'10', meterStyle:'fan', ringSec:'60', bpm:60, metroBeats:'4', metroVol:'0.3', metroLink:'0', metroMute:'0',
+                  deviceId:'', sortBy:'pitch', groupBy:'note', viewMode:'all', refOct:'0', refVol:'0.16', droneNote:'4', droneOct:'1',
+                  recKbps:'64', recAuto:'1', rcZoom:'30', hideSlide:'1', centsDigits:'1', scope:'session', graphSec:'10', meterStyle:'fan', ringSec:'60', yRange:'50', source:'inst', bpm:60, metroBeats:'4', metroVol:'0.3', metroLink:'0', metroMute:'0', blind:'0', micOn:'1', latency:'playback', dropFix:'1',
                   taskType:'scale', taskRoot:'4', taskRootOct:'1', taskScale:'major', taskLo:'28', taskHi:'40',
                   taskOrder:'updown', taskSeq:''};
 function loadJSON(key, fallback){
@@ -418,7 +494,7 @@ const saveSettings = () => saveJSON('fltSettings', S);
 /* ---------- 要素 ---------- */
 const $ = id => document.getElementById(id);
 const el = {
-  start:$('startBtn'), status:$('status'), note:$('note'), cents:$('cents'), freq:$('freq'), mode:$('mode'),
+  status:$('status'), note:$('note'), cents:$('cents'), freq:$('freq'), mode:$('mode'),
   meter:$('meter'), graph:$('graph'), device:$('device'), channel:$('channel'),
   a4:$('a4'), thr:$('thr'), beepOn:$('beepOn'), beepMode:$('beepMode'), volDb:$('volDb'), clarity:$('clarity'),
   sortBy:$('sortBy'), groupBy:$('groupBy'), sumTitle:$('sumTitle'), sumKey:$('sumKey'),
@@ -449,9 +525,13 @@ function bindSettings(){
   el.recKbps.value = S.recKbps; el.recAuto.value = S.recAuto;
   $('meterStyle').value = S.meterStyle; applyMeterStyle();
   $('meterStyle').addEventListener('change', () => { S.meterStyle = $('meterStyle').value; saveSettings(); applyMeterStyle(); });
-  for (const id of ['ringSec','metroBeats','metroVol','metroLink','metroMute']){
+  for (const id of ['ringSec','metroBeats','metroVol','metroLink','metroMute','yRange','source']){
     $(id).value = S[id];
-    $(id).addEventListener('change', () => { S[id] = $(id).value; saveSettings(); if (id === 'ringSec' && ctx && !running){ ringAlloc(); } });
+    $(id).addEventListener('change', () => {
+      S[id] = $(id).value; saveSettings();
+      if (id === 'ringSec' && ctx && !running) ringAlloc();
+      if (id === 'source') for (const r of RECS.values()) if (r.curve){ delete r.curve.held; delete r.curve.mask; }
+    });
   }
   $('bpm').value = S.bpm;
   $('bpm').addEventListener('change', () => {
@@ -464,6 +544,8 @@ function bindSettings(){
   $('graphSec').value = S.graphSec;
   $('graphSec').addEventListener('change', () => { S.graphSec = $('graphSec').value; saveSettings(); });
   $('scope').value = S.scope;
+  $('viewMode').value = S.viewMode;
+  $('viewMode').addEventListener('change', () => { S.viewMode = $('viewMode').value; saveSettings(); renderTables(); });
   $('scope').addEventListener('change', () => { S.scope = $('scope').value; saveSettings(); renderTables(); });
   $('centsDigits').value = S.centsDigits;
   $('centsDigits').addEventListener('change', () => { S.centsDigits = $('centsDigits').value; saveSettings(); renderTables(); renderTask(); });
@@ -490,6 +572,10 @@ function bindSettings(){
   sel(el.channel, 'channel', () => { if (running) restart(); });
   sel(el.device, 'deviceId', () => { if (running) restart(); });
   sel(el.recKbps, 'recKbps');
+  $('latency').value = S.latency;
+  $('dropFix').value = S.dropFix;
+  sel($('dropFix'), 'dropFix', () => { if (S.dropFix === '1' && !recOn && ring.total > recStartSample) repairDropouts(recStartSample); });
+  sel($('latency'), 'latency', () => { el.status.textContent = '音声処理の余裕はページを開き直すと反映されます'; });
   sel(el.recAuto, 'recAuto', () => { if (S.recAuto !== '1' && recInfo && recInfo.paused) recWake(performance.now()); });
   sel(el.refOct, 'refOct', updateDrone);
   sel(el.refVol, 'refVol', updateDrone);
@@ -503,7 +589,14 @@ function bindSettings(){
 /* ---------- 音声の土台 ---------- */
 let ctx = null;
 function ensureCtx(){
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
+  if (!ctx){
+    // マイクのサンプリング周波数に合わせる(違うとブラウザ内で変換が入り、音が欠ける原因になることがある)
+    const AC = window.AudioContext || window.webkitAudioContext, opts = {latencyHint:S.latency || 'playback'};
+    const tr = stream && stream.getAudioTracks()[0];
+    const rate = tr && tr.getSettings ? tr.getSettings().sampleRate : 0;
+    try{ ctx = new AC(rate ? Object.assign({sampleRate:rate}, opts) : opts); }
+    catch(e){ ctx = new AC(opts); }
+  }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
@@ -511,17 +604,119 @@ function ensureCtx(){
 /* ---------- 音声入力 ---------- */
 let stream = null, srcNode = null, splitter = null, tap = null, analyser = null, recDest = null;
 let running = false, wakeLock = null;
+let runStartVt = null;   // 直前の演奏を開始したときのグラフ上の時刻
+/* チューナーはページを開いている間ずっと動かす。「記録」をオンにした間だけグラフを流し、
+   ログと振り返り用の音を残す。ブラインドがオンなら、記録中は音程の表示とエラー音を止める */
+let recOn = false;
+const blindActive = () => running && recOn && S.blind === '1';
+function applyBlind(){
+  document.body.classList.toggle('blind', blindActive());
+  const r = $('ringBtn'), b = $('blindBtn'), m = $('micBtn');
+  m.textContent = 'マイク: ' + (running ? 'オン' : 'オフ'); m.classList.toggle('on', running);
+  r.textContent = '記録: ' + (recOn ? 'オン' : 'オフ'); r.classList.toggle('on', recOn);
+  b.textContent = 'ブラインド: ' + (S.blind === '1' ? 'オン' : 'オフ'); b.classList.toggle('on', S.blind === '1');
+}
+let modeBusy = false, recStartSample = 0;
+/* 記録した音の中の「ぷつっ」を探して、つなぎ目をなめらかにする。
+   入力の受け渡しで処理単位(128サンプル)ぶんの音が抜けると、波形がそこで飛んで「ぷつっ」と聞こえる。
+   抜けた音は戻せないので、直前の1周期ぶんの波形を延長したものから、抜けたあとの波形へ短く入れ替えて段差を消す */
+const DROP_FADE = 96;   // 入れ替えにかける長さ(サンプル。48kHzで約2ms)
+function findDrops(get, n, offset){
+  const pos = [];
+  let env = 0, last = -1000, p1 = get(0), p2 = get(1);
+  for (let k = 2; k < n; k++){
+    const v = get(k), d1 = Math.abs(v - p2), d2 = Math.abs(v - 2 * p2 + p1);
+    env += (d1 - env) / 64;
+    // 欠けは処理単位の境目でだけ起きるので、その位置の段差だけを拾う(弾いた瞬間の段差と区別するため)
+    if ((offset + k) % 128 <= 1 && d2 > 0.02 && d2 > 8 * (env + 1e-4) && k - last > 50){ pos.push(k - ((offset + k) % 128)); last = k; }
+    p1 = p2; p2 = v;
+  }
+  return pos;
+}
+// j: 抜けたあとの最初のサンプル。get/set は記録した音への読み書き
+function concealDrop(get, set, j, n, rate){
+  if (j < 1200 || j + DROP_FADE >= n) return;
+  // 直前の波形の周期を求める(40〜1000Hz)
+  const W = 512, minL = Math.floor(rate / 1000), maxL = Math.min(1100, Math.floor(rate / 40));
+  let bestL = 0, best = -1;
+  for (let L = minL; L <= maxL; L++){
+    let num = 0, e1 = 0, e2 = 0;
+    for (let i = 0; i < W; i++){ const a = get(j - 1 - i), b = get(j - 1 - i - L); num += a * b; e1 += a * a; e2 += b * b; }
+    const r = num / Math.sqrt(e1 * e2 + 1e-12);
+    if (r > best){ best = r; bestL = L; }
+  }
+  const P = Math.max(bestL, DROP_FADE);
+  // 直前の波形を1周期ずらして延長したものから、抜けたあとの実際の波形へ徐々に入れ替える
+  const out = new Float32Array(DROP_FADE);
+  for (let k = 0; k < DROP_FADE; k++){
+    const w = 0.5 - 0.5 * Math.cos(Math.PI * (k + 0.5) / DROP_FADE);
+    out[k] = (1 - w) * get(j + k - P) + w * get(j + k);
+  }
+  // 周期がはっきりしない音でも段差が残らないように、つなぎ目の値の差を徐々に戻す補正を重ねる
+  const step = (2 * get(j - 1) - get(j - 2)) - out[0];
+  for (let k = 0; k < DROP_FADE; k++) set(j + k, out[k] + step * (0.5 + 0.5 * Math.cos(Math.PI * k / DROP_FADE)));
+}
+function repairDropouts(from){
+  if (!ring.buf) return;
+  const n = Math.min(ring.total - from, ring.cap), start = ring.total - n, cap = ring.cap;
+  const get = k => ring.buf[(start + k) % cap], set = (k, v) => { ring.buf[(start + k) % cap] = v; };
+  const pos = findDrops(get, n, start);
+  const fix = S.dropFix !== '0';
+  if (fix) for (const j of pos) concealDrop(get, set, j, n, ring.sr);
+  const sec = n / ring.sr;
+  el.status.textContent = `記録 ${sec.toFixed(1)}秒・${ring.sr}Hz・音の欠け ${pos.length}回` +
+    (pos.length ? (fix ? '(つなぎ目をなめらかにしました)' : '(補正はオフ)') : '') + `・処理の飛び ${ring.skip}・入力なし ${ring.empty}`;
+}
+async function setRec(on){
+  if (modeBusy || on === recOn) return;
+  modeBusy = true;
+  try{
+    if (!running){ S.micOn = '1'; saveSettings(); await start(); if (!running) return; }
+    if (on){
+      rvStop(); rv.cursor = null; gview.follow = true;
+      await ringConnect();
+      recStartSample = ring.total; ring.skip = 0; ring.empty = 0;
+      recOn = true;
+      runStartVt = vNow(performance.now());
+      if (S.metroLink === '1') metroStart();
+      try{ if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+    } else {
+      if (cur){ finalize(cur); cur = null; }   // 弾いている途中の音は記録してから止める
+      const wasBlind = blindActive();
+      ringDisconnect();
+      recOn = false;
+      if (S.metroLink === '1') metroStop();
+      try{ if (wakeLock) wakeLock.release(); }catch(e){}
+      wakeLock = null;
+      if (wasBlind) rvToStart();
+      repairDropouts(recStartSample);
+    }
+    applyBlind();
+  } finally { modeBusy = false; }
+}
+const toggleRec = () => setRec(!recOn);
+// マイクのオン・オフ。オフにすると記録も止め、マイクを完全に閉じる(ブラウザのマイク使用中の表示も消える)
+async function setMic(on){
+  if (on){
+    if (!running){ S.micOn = '1'; saveSettings(); await start(); }
+  } else {
+    if (recOn) await setRec(false);
+    if (running) stop();
+    if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+    S.micOn = '0'; saveSettings();
+    el.status.textContent = 'マイクはオフです';
+  }
+  applyBlind();
+}
 let N = 4096, sr = 48000, M = 8192;
 let xbuf, xr, re, im, prefix, nsdf;
 
 async function start(){
-  rvStop(); rv.cursor = null;
+  rvStop(); rv.cursor = null; gview.follow = true;
   try{
+    await acquireStream();
     ensureCtx();
-    await ctx.resume();
-    const audio = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}};
-    if (S.deviceId) audio.deviceId = {exact:S.deviceId};
-    stream = await navigator.mediaDevices.getUserMedia({audio});
+    await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 300))]);
     srcNode = ctx.createMediaStreamSource(stream);
     tap = ctx.createGain();
     if (S.channel === 'mix'){
@@ -538,16 +733,14 @@ async function start(){
     recDest = ctx.createMediaStreamDestination();
     tap.connect(recDest);
     allocBuffers();
-    await ringConnect();
     running = true;
-    if (S.metroLink === '1') metroStart();
-    el.start.textContent = '停止';
+    applyBlind();
     el.recBtn.disabled = !window.MediaRecorder;
     const track = stream.getAudioTracks()[0];
     const ch = track && track.getSettings ? (track.getSettings().channelCount || '?') : '?';
     el.status.textContent = `入力中: ${track ? track.label : ''} / ${sr}Hz / ${ch}ch`;
     await listDevices();
-    try{ if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+    if (ctx.state !== 'running') el.status.textContent = '画面のどこかをタップ(またはキーを押す)と音程の表示が始まります';
   }catch(err){
     el.status.textContent = 'マイクを開けませんでした: ' + err.message;
     stop();
@@ -556,21 +749,48 @@ async function start(){
 
 function stop(){
   if (recorder && recorder.state !== 'inactive') stopRec();
-  running = false;
-  if (cur) { finalize(cur); cur = null; }
+  if (cur) { finalize(cur); cur = null; }   // ブラインドの印を正しく付けるため、running を戻す前に確定する
+  const wasBlind = blindActive();
+  running = false; recOn = false;
+  applyBlind();
   cand = null;
-  if (stream) stream.getTracks().forEach(t => t.stop());
+  // マイクは閉じずに開いたままにする(開始のたびにアクセス許可を求められないように)
   for (const n of [srcNode, splitter, tap]) { try{ if (n) n.disconnect(); }catch(e){} }
   ringDisconnect();
   if (S.metroLink === '1') metroStop();
-  stream = null; srcNode = null; splitter = null; tap = null; analyser = null; recDest = null;
+  srcNode = null; splitter = null; tap = null; analyser = null; recDest = null;
   try{ if (wakeLock) wakeLock.release(); }catch(e){}
   wakeLock = null;
-  el.start.textContent = '開始';
   el.recBtn.disabled = true;
   if (!el.status.textContent.startsWith('マイクを開けません')) el.status.textContent = '停止中';
+  if (wasBlind) rvToStart();
 }
-async function restart(){ stop(); await start(); }
+async function restart(){ const r = recOn; stop(); await start(); if (r) await setRec(true); }
+
+// ブラウザは操作があるまで音の処理を止めていることがあるので、最初の操作で再開する
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => {
+  if (ctx && ctx.state !== 'running') ctx.resume().then(() => { if (running) el.status.textContent = el.status.textContent.replace(/^画面のどこか.*$/, '入力中'); }).catch(() => {});
+}, true);
+// マイクはページを開いたときに一度だけ許可を求め、以後は同じ入力を使い続ける
+let streamDevice = null;
+async function acquireStream(){
+  const live = stream && stream.getAudioTracks().some(t => t.readyState === 'live');
+  if (live && streamDevice === S.deviceId) return stream;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  const audio = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}};
+  if (S.deviceId) audio.deviceId = {exact:S.deviceId};
+  stream = await navigator.mediaDevices.getUserMedia({audio});
+  streamDevice = S.deviceId;
+  return stream;
+}
+(async () => {
+  try{
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (S.micOn === '0'){ el.status.textContent = 'マイクはオフです'; applyBlind(); return; }
+    await acquireStream();
+    await start();   // チューナーはページを開いたときから動かす(マイクをオフにしていた場合を除く)
+  }catch(e){ el.status.textContent = 'マイクを開けませんでした: ' + e.message; }
+})();
 
 async function listDevices(){
   try{
@@ -637,7 +857,13 @@ function detect(an){
    取れなかったとき(低い音・弾き始め)は、通常の窓(約85ms)で解析し直す */
 function detectAdaptive(){
   const r = detectCore(SHORT_N);
-  if (r.valid && r.freq >= SHORT_MIN_F){ r.win = SHORT_N; return r; }
+  if (r.valid && r.freq >= SHORT_CHECK_F){ r.win = SHORT_N; return r; }
+  if (r.valid && r.freq >= SHORT_MIN_F){
+    // 68〜120Hz は短い窓だと1オクターブ下の音(E1など)を2倍音で拾うことがあるので、通常の窓でも確かめる
+    const r2 = detectCore(N);
+    if (r2.valid && Math.abs(1200 * Math.log2(r2.freq * 2 / r.freq)) < 100){ r2.win = N; return r2; }
+    r.win = SHORT_N; return r;
+  }
   const r2 = detectCore(N);
   r2.win = N;
   return r2;
@@ -693,6 +919,17 @@ function detectCore(L){
   const thrV = PEAK_K * maxV;
   let pick = peaks[0];
   for (const p of peaks){ if (nsdf[p] >= thrV){ pick = p; break; } }
+  // 倍音を基音と取り違えていないかの確認: 2〜4倍の周期にはっきり強い一致があれば、そちらが本来の周期
+  // (声の母音の共鳴が2倍音・3倍音に重なり、基音よりずっと強くなる場合に起きる)
+  for (let guard = 0; guard < 3; guard++){
+    let best = -1;
+    for (let m = 2; m <= 4; m++){
+      for (const p of peaks){
+        if (p > pick * m * 0.97 && p < pick * m * 1.03 && nsdf[p] > nsdf[pick] + OCTAVE_MARGIN && (best < 0 || nsdf[p] > nsdf[best])) best = p;
+      }
+    }
+    if (best > 0) pick = best; else break;
+  }
 
   // 放物線補間
   const a = nsdf[pick - 1], b = nsdf[pick], c = nsdf[pick + 1];
@@ -708,6 +945,21 @@ function detectCore(L){
 }
 
 /* ---------- 音名 ---------- */
+// 小数のMIDI番号を音に割り当てる。直前の音 prev から NOTE_HOLD 以内ならその音のまま(なければ最寄りの音)
+function holdMidi(mf, prev){ return (prev !== null && prev !== undefined && Math.abs(mf - prev) < noteHold()) ? prev : Math.round(mf); }
+// 時系列(t:ms, mf)に対して、判定のゆとりを入れた音の割り当てをまとめて求める(録音全体のカーブ用)
+function holdSeries(n, getT, getMF){
+  const out = new Int16Array(n); let prev = null, prevT = -1e9;
+  for (let k = 0; k < n; k++){
+    const mf = getMF(k);
+    if (mf !== mf){ out[k] = 0; continue; }
+    const t = getT(k);
+    const m = holdMidi(mf, t - prevT <= HOLD_GAP_MS ? prev : null);
+    out[k] = m; prev = m; prevT = t;
+  }
+  return out;
+}
+const yRange = () => parseFloat(S.yRange) || 50;   // グラフの縦の範囲(±セント)
 function midiFloat(f){ return 69 + 12 * Math.log2(f / S.a4); }
 function midiToFreq(m){ return S.a4 * Math.pow(2, (m - 69) / 12); }
 function noteName(midi){ return NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1); }
@@ -974,6 +1226,7 @@ async function playSnippet(entry, thenRef){
 
 /* ---------- 録音を再生しながら解析 ---------- */
 let pbAn = null, pb = null, snippetUntil = 0, pbDragging = false, pbWasInvalid = false;
+let held = null;   // 直前に割り当てた音と時刻(グラフの時計)
 const pbEl = {bar:$('pbBar'), label:$('pbLabel'), toggle:$('pbToggle'), seek:$('pbSeek'), time:$('pbTime')};
 
 function getPbAnalyser(){
@@ -1047,6 +1300,12 @@ function rcView(){
   return [t0, t0 + span];
 }
 
+// 録音全体のカーブにも判定のゆとりを入れた音の割り当てを使う(一度だけ計算して保持)
+function rcHeld(r){
+  if (!r.curve.held){ const {t, m} = r.curve; r.curve.held = holdSeries(t.length, k => t[k] * 1000, k => m[k]); }
+  return r.curve.held;
+}
+
 // 「全体」表示は再生位置の線以外は動かないので、一度描いた画像を使い回す
 const rcCache = document.createElement('canvas');
 let rcCacheKey = '';
@@ -1057,9 +1316,10 @@ function drawRecCurve(){
   const padL = 34, padR = 8, padT = 18, padB = 16;
   const [t0, t1] = rcView();
   const X = t => padL + (t - t0) / (t1 - t0) * (w - padL - padR);
-  const Y = v => padT + (50 - v) / 100 * (h - padT - padB);
+  const YR = yRange();
+  const Y = v => padT + (YR - v) / (2 * YR) * (h - padT - padB);
   const cacheable = S.rcZoom === 'all' && r && r.curve;
-  const key = cacheable ? [pb.id, rcEl.width, rcEl.height, S.thr, S.a4, S.hideSlide, r.curve.t.length, LOG.length].join('|') : '';
+  const key = cacheable ? [pb.id, rcEl.width, rcEl.height, S.thr, S.a4, S.hideSlide, S.yRange, S.source, r.curve.t.length, LOG.length].join('|') : '';
   if (cacheable && key === rcCacheKey){
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, rcEl.width, rcEl.height);
@@ -1088,9 +1348,9 @@ function drawRcHover(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB){
     const tt = t0 + (x - padL) / (w - padL - padR) * (t1 - t0);
     const k = nearestIndex(t.length, i => t[i], tt, i => m[i] === m[i] && (!mask || mask[i]));
     if (k < 0 || Math.abs(X(t[k]) - x) > 6) return null;
-    const midi = Math.round(m[k]), c = (m[k] - midi) * 100;
+    const midi = rcHeld(r)[k], c = (m[k] - midi) * 100;
     const sec = t[k], mm = Math.floor(sec / 60), ss = (sec % 60).toFixed(1).padStart(4, '0');
-    return {x:X(t[k]), y:Y(Math.max(-50, Math.min(50, c))), midi, c, sub:`録音の ${mm}:${ss}`};
+    return {x:X(t[k]), y:Y(Math.max(-yRange(), Math.min(yRange(), c))), midi, c, sub:`録音の ${mm}:${ss}`};
   });
 }
 function drawRcCursor(g, X, padT, padB, h){
@@ -1103,7 +1363,7 @@ function drawRecCurveBody(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB){
   g.fillStyle = 'rgba(76,195,138,0.10)';
   g.fillRect(padL, Y(S.thr), w - padL - padR, Y(-S.thr) - Y(S.thr));
   g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'right';
-  for (const v of [-50, 0, 50]){
+  for (const v of [-yRange(), 0, yRange()]){
     g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke();
     g.fillText(v > 0 ? '+' + v : String(v), padL - 4, Y(v) + 4);
   }
@@ -1126,10 +1386,12 @@ function drawRecCurveBody(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB){
     g.beginPath(); g.rect(padL, 0, w - padL - padR, h); g.clip();
     let mask = null;
     if (S.hideSlide === '1'){
-      if (!r.curve.mask) r.curve.mask = computeShowMask(t.length, k => t[k] * 1000, k => m[k], 80);
+      const hm = rcHeld(r);
+      if (!r.curve.mask) r.curve.mask = computeShowMask(t.length, k => t[k] * 1000, k => m[k], 80, k => hm[k]);
       mask = r.curve.mask;
     }
-    drawPitchLines(g, to, k => t[k], k => (m[k] - Math.round(m[k])) * 100, k => Math.round(m[k]), X, Y, 0.08, from, mask);
+    const hm2 = rcHeld(r);
+    drawPitchLines(g, to, k => t[k], k => (m[k] - hm2[k]) * 100, k => hm2[k], X, Y, 0.08, from, mask);
     g.restore();
     // ログの音名を上に表示(混みすぎるときは省略)
     const notes = LOG.filter(e => e.rec === pb.id && e.off >= t0 && e.off <= t1);
@@ -1196,9 +1458,11 @@ function processPlayback(now){
   const r = detect(pbAn);
   if (r.valid){
     pbWasInvalid = false;
-    const mf = midiFloat(r.freq), midi = Math.round(mf);
+    const mf = midiFloat(r.freq);
     const vt = vNow(now);
-    recent.push({t:vt, mf, f:r.freq});
+    const midi = holdMidi(mf, held && now - held.t <= HOLD_GAP_MS ? held.m : null);
+    held = {m:midi, t:now};
+    recent.push({t:now, mf, f:r.freq, m:midi});
     graphPts.push({t:vt, c:(mf - midi) * 100, m:midi});
   } else if (!pbWasInvalid){
     pbWasInvalid = true; graphPts.push({t:vNow(now), c:null});
@@ -1328,16 +1592,18 @@ el.taskBtn.addEventListener('click', () => { task ? endTask(false) : startTask()
 
 /* ---------- 音の区切りとログ ---------- */
 let cur = null, cand = null, invalidSince = null, prevDb = -120, lastDb = -120;
+const dbHist = [];   // 直近の音量 {t, db}
+let lastInvalidT = null;   // 最後に音が途切れた(検出できなかった)時刻
 const recent = [];   // 表示用 {t, mf, f}
 const graphPts = []; // グラフ用 {t, c} / c=null は途切れ
 
 function newNote(midi, t0){
-  return {midi, t0, wall: Date.now() - (performance.now() - t0), samples:[], st:[], early:[], et:[],
+  return {midi, t0, wall: Date.now() - (performance.now() - t0), samples:[], st:[], early:[], et:[], allv:[], allt:[], peakDb:-120, tail:false,
           fix:null, lastValid:t0, beeped:false, lastBeep:0, diffMidi:null, diffSince:0};
 }
 
 function checkBeep(n, now){
-  if (!S.beepOn || n.samples.length < 4) return;
+  if (!S.beepOn || blindActive() || n.samples.length < 4) return;   // ブラインド中はエラー音も鳴らさない
   const med = median(n.samples.slice(-6));
   if (Math.abs(med) <= S.thr) return;
   if (S.beepMode === 'once'){
@@ -1347,28 +1613,78 @@ function checkBeep(n, now){
   }
 }
 
-function finalize(n){
-  // 安定した部分が十分にある音はその中央値、短い音(スタッカートなど)は弾き始め40ms以降の中央値で記録する
-  let vals = n.samples, isShort = false;
-  if (n.samples.length < MIN_SAMPLES || n.st[n.st.length - 1] - n.st[0] < MIN_STABLE_MS){
-    if (n.early.length < SHORT_MIN_SAMPLES || n.et[n.et.length - 1] - n.et[0] < SHORT_MIN_MS) return;
-    vals = n.early; isShort = true;
+// グラフの点のうち、解析した時刻が from〜to のものを「スライドを隠す」の対象にする
+function markGraph(from, to){
+  for (let k = graphPts.length - 1; k >= 0; k--){
+    const p = graphPts[k];
+    if (p.pt === undefined) continue;
+    if (p.pt < from) break;
+    if (p.pt < to && p.c !== null) p.rel = 1;
+  }
+}
+function longestFlatRun(v, range){ const [a, b] = flatRunIdx(v, range); return v.slice(a, b + 1); }
+function flatRunIdx(v, range){
+  let best = [0, 0];
+  for (let a = 0; a < v.length; a++){
+    let lo = v[a], hi = v[a];
+    for (let b = a; b < v.length; b++){
+      lo = Math.min(lo, v[b]); hi = Math.max(hi, v[b]);
+      if (hi - lo > range) break;
+      if (b - a > best[1] - best[0]) best = [a, b];
+    }
+  }
+  return best;
+}
+function finalize(n, released){
+  // 音が途切れて終わった音(スタッカート)は、最後の RELEASE_TRIM_MS を除く。
+  // 指を離すときの音程の揺れが解析窓に入り、値が大きくずれるため
+  const trim = (v, t) => {
+    if (!released) return [v, t];
+    const cut = n.lastValid - RELEASE_TRIM_MS;
+    let k = t.length; while (k > 0 && t[k - 1] > cut) k--;
+    return k >= RELEASE_MIN_SAMPLES ? [v.slice(0, k), t.slice(0, k)] : [v, t];
+  };
+  if (released) markGraph(n.lastValid - RELEASE_TRIM_MS, Infinity);   // 指を離すときの揺れはグラフでも隠す対象にする
+  const [S_, ST_] = trim(n.samples, n.st);
+  const [E, ET] = trim(n.early, n.et);
+  // 安定した部分が十分にある音はその中央値で記録する
+  let vals = S_, isShort = false;
+  if (S_.length < MIN_SAMPLES || ST_[ST_.length - 1] - ST_[0] < MIN_STABLE_MS){
+    // 短い音は、弾いた瞬間の雑音を除いた全体から、音程がそろっている最も長い区間(幅 FLAT_RANGE 以内)を使う
+    const [A, AT] = trim(n.allv, n.allt);
+    const minN = released ? RELEASE_MIN_SAMPLES : SHORT_MIN_SAMPLES;
+    if (A.length < minN) return;
+    if (!released && AT[AT.length - 1] - AT[0] < SHORT_MIN_MS) return;
+    const [ia, ib] = flatRunIdx(A, FLAT_RANGE);
+    vals = A.slice(ia, ib + 1); isShort = true;
+    if (vals.length < minN) return;
+    // グラフでも、記録に使った区間だけを見せ、それ以外(弾いた瞬間・指を離すとき)は隠す対象にする
+    for (let k = graphPts.length - 1; k >= 0; k--){
+      const p = graphPts[k];
+      if (p.pt === undefined || p.c === null) continue;
+      if (p.pt < n.t0) break;
+      if (p.pt >= AT[ia] && p.pt <= AT[ib]){ p.keep = 1; p.rel = 0; } else p.rel = 1;
+    }
   }
   const med = median(vals);
   let maxAbs = 0, maxSigned = 0;
   for (const s of vals) if (Math.abs(s) > maxAbs){ maxAbs = Math.abs(s); maxSigned = s; }
   // 着地: 弾き始めから40〜120msの中央値(その時間帯に値がなければ最初の値)
-  const landWin = n.early.filter((_, k) => n.et[k] - n.t0 <= LAND_TO);
+  let landWin = E.filter((_, k) => ET[k] - n.t0 <= LAND_TO);
+  if (!landWin.length) landWin = n.early.filter((_, k) => n.et[k] - n.t0 <= LAND_TO);
+  if (!landWin.length && isShort) landWin = vals.slice(0, 1);
   const land = landWin.length ? median(landWin) : (n.early.length ? n.early[0] : null);
   const entry = {ts:n.wall, note:noteName(n.midi), midi:n.midi, cents:r1(med), max:r1(maxSigned),
                  land: land === null ? null : r1(land), fix: n.fix === null ? null : Math.round(n.fix),
                  dur:Math.round(n.lastValid - n.t0)};
   if (isShort) entry.short = 1;
+  entry.blind = blindActive() ? 1 : 0;   // ブラインド中に弾いた音か(この印がない古い記録は「すべて」だけに入る)
   if (recInfo && n.t0 >= recInfo.startPerf){
     entry.rec = recInfo.id;
     entry.off = Math.round(recTimeAt(n.t0)) / 1000;
   }
   taskJudge(entry);
+  if (!recOn) return;   // チューナーだけのときは記録しない
   LOG.push(entry);
   storeNote(entry);
   if (LOG.length > 20000) LOG = LOG.slice(-20000);
@@ -1390,22 +1706,37 @@ function processFrame(now){
   }
   if (r.valid){
     invalidSince = null;
-    const mf = midiFloat(r.freq), midi = Math.round(mf);
+    const mf = midiFloat(r.freq);
     const vt = vNow(now);
-    recent.push({t:vt, mf, f:r.freq});
-    graphPts.push({t:vt, c:(mf - midi) * 100, m:midi});
-    const onset = r.db - prevDb > ONSET_DB;
+    const midi = holdMidi(mf, held && now - held.t <= HOLD_GAP_MS ? held.m : null);
+    held = {m:midi, t:now};
+    recent.push({t:now, mf, f:r.freq, m:midi});
+    if (recOn) graphPts.push({t:vt, c:(mf - midi) * 100, m:midi, pt:now});   // グラフは記録中だけ流す
+    let minDb = r.db;
+    for (const h of dbHist) if (h.t >= now - ONSET_WIN_MS && h.db < minDb) minDb = h.db;
+    const gapBefore = lastInvalidT !== null && now - lastInvalidT <= ONSET_WIN_MS;
+    const onset = r.db - minDb > (gapBefore ? GAP_ONSET_DB : ONSET_DB);
     if (cur){
       if (onset && now - cur.t0 > 150){
-        finalize(cur); cur = null; cand = {midi, since:now};
+        finalize(cur, gapBefore); cur = null; cand = {midi, since:now};
+      } else if (midi !== cur.midi && Math.abs(midi - cur.midi) === 12 && now - cur.t0 < OCT_MERGE_MS + START_MS){
+        // 始まったばかりの音がオクターブ違いに変わった場合は、最初の判定が誤検出だったとみなして音名だけ直す
+        // (セントは半音の中の位置なので、オクターブが違っても同じ値のまま使える)
+        cur.midi = midi; cur.diffMidi = null; cur.lastValid = now;
       } else if (midi !== cur.midi){
         if (cur.diffMidi !== midi){ cur.diffMidi = midi; cur.diffSince = now; }
         else if (now - cur.diffSince >= CHANGE_MS){
           const t0 = cur.diffSince; finalize(cur); cur = newNote(midi, t0);
         }
       } else {
-        cur.diffMidi = null; cur.lastValid = now;
+        cur.diffMidi = null;
+        // 短い音が一度途切れたあと、弾き直さずに小さく鳴っている部分は余韻(指を離したあと)なので記録に使わない
+        if (gapBefore && now - cur.t0 < TAIL_WITHIN_MS && r.db < cur.peakDb - TAIL_DB) cur.tail = true;
+      }
+      if (cur && midi === cur.midi && !cur.tail && cur.diffMidi === null){
+        cur.lastValid = now; if (r.db > cur.peakDb) cur.peakDb = r.db;
         const c = (mf - cur.midi) * 100, age = now - cur.t0;
+        if (age >= ATTACK_SKIP_MS){ cur.allv.push(c); cur.allt.push(now); }
         if (age >= LAND_FROM){
           cur.early.push(c); cur.et.push(now);
           // 補正: 直近3フレームの中央値が初めて閾値内に入った時間
@@ -1418,15 +1749,34 @@ function processFrame(now){
       }
     }
     if (!cur){
-      if (!cand || cand.midi !== midi) cand = {midi, since:now};
-      else if (now - cand.since >= START_MS){ cur = newNote(midi, cand.since); cand = null; }
+      // 弾き始めの1〜2フレームだけ1オクターブ下(または上)に誤検出することがあるため、
+      // 候補になってすぐのオクターブ違いは同じ音として扱い、開始時刻を引き継ぐ
+      if (cand && Math.abs(cand.midi - midi) === 12 && now - cand.since < OCT_MERGE_MS) cand.midi = midi;
+      else if (!cand || cand.midi !== midi){ if (cand) markGraph(cand.since, now); cand = {midi, since:now, v:[], t:[]}; }   // 音にならなかった短い揺れは隠す対象
+      // 候補の間のフレームも音の一部として残す(短い音では、ここが音程の安定した部分になることが多い)
+      if (!cand.v) { cand.v = []; cand.t = []; }
+      cand.v.push((mf - midi) * 100); cand.t.push(now);
+      if (now - cand.since >= START_MS){
+        cur = newNote(midi, cand.since);
+        for (let k = 0; k < cand.v.length; k++){
+          const age = cand.t[k] - cand.since;
+          if (age >= ATTACK_SKIP_MS){ cur.allv.push(cand.v[k]); cur.allt.push(cand.t[k]); }
+          if (age >= LAND_FROM){ cur.early.push(cand.v[k]); cur.et.push(cand.t[k]); }
+        }
+        cur.lastValid = now; cur.peakDb = r.db;
+        markGraph(cand.since, cand.since + ATTACK_HIDE_MS);   // 弾いた瞬間の雑音はグラフでも隠す対象にする
+        cand = null;
+      }
     }
   } else {
-    cand = null;
-    if (invalidSince === null){ invalidSince = now; graphPts.push({t:vNow(now), c:null}); }
-    if (cur && now - invalidSince >= END_MS){ finalize(cur); cur = null; }
+    if (cand) markGraph(cand.since, Infinity);
+    cand = null; lastInvalidT = now;
+    if (invalidSince === null){ invalidSince = now; if (recOn) graphPts.push({t:vNow(now), c:null, pt:now}); }
+    if (cur && now - invalidSince >= END_MS){ finalize(cur, true); cur = null; }
   }
   prevDb = r.db;
+  dbHist.push({t:now, db:r.db});
+  while (dbHist.length && dbHist[0].t < now - ONSET_WIN_MS) dbHist.shift();
 }
 
 /* ---------- 描画 ---------- */
@@ -1508,6 +1858,36 @@ function drawMeterBar(c){
 }
 
 let graphView = null;   // グラフをクリックした位置から時刻を求めるための表示情報
+
+/* グラフの横スクロール。follow のときは最新に追従し、手動で動かしたら end(右端の時刻)に固定する */
+const gview = {follow:true, end:0, lastCursor:null};
+function graphViewEnd(now, cursor){
+  const sp = graphMs();
+  const oldest = graphPts.length ? graphPts[0].t : now;
+  const cursorMoved = cursor !== gview.lastCursor;
+  gview.lastCursor = cursor;
+  if (gview.follow){
+    // 振り返りの位置が表示範囲より前にあるときは、そこが見えるように動かす
+    if (cursor !== null && cursor < now - sp * 0.9){ gview.follow = false; gview.end = Math.min(now, cursor + sp * 0.5); }
+    else return now;
+  }
+  // 手動表示中でも、振り返りの位置が動いて範囲外に出たら付いていく
+  if (cursor !== null && cursorMoved && (cursor > gview.end || cursor < gview.end - sp)) gview.end = cursor + sp * 0.5;
+  gview.end = Math.min(gview.end, now);
+  gview.end = Math.max(gview.end, Math.min(now, oldest + sp));
+  if (gview.end >= now - 1 && !(cursor !== null && cursor < now - sp)) gview.follow = true;
+  return gview.follow ? now : gview.end;
+}
+function panGraph(dxPx){
+  if (!graphView) return;
+  const v = graphView, msPerPx = v.span / (v.w - v.padL - v.padR);
+  if (gview.follow){ gview.follow = false; gview.end = v.now; }
+  gview.end -= dxPx * msPerPx;
+  // 右端(最新)を越えたら追従に戻す
+  const latest = vNow(performance.now());
+  if (gview.end >= latest){ gview.end = latest; gview.follow = true; }
+}
+function graphToLatest(){ gview.follow = true; }
 function drawGraph(now, latest, cursor){
   // now は表示の右端の時刻。latest は最新の時刻(「何秒前」の基準)。cursor は振り返りの位置
   if (latest === undefined) latest = now;
@@ -1515,13 +1895,14 @@ function drawGraph(now, latest, cursor){
   g.clearRect(0, 0, w, h);
   const padL = 34, padR = 8, padT = 20, padB = 8;
   const span = graphMs();
-  const Y = v => padT + (50 - v) / 100 * (h - padT - padB);
+  const YR = yRange();
+  const Y = v => padT + (YR - v) / (2 * YR) * (h - padT - padB);
   const X = t => padL + (1 - (now - t) / span) * (w - padL - padR);
   graphView = {now, span, padL, padR, w};
   g.fillStyle = 'rgba(76,195,138,0.10)';
   g.fillRect(padL, Y(S.thr), w - padL - padR, Y(-S.thr) - Y(S.thr));
   g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'right';
-  for (const v of [-50, -25, 0, 25, 50]){
+  for (const v of [-YR, -YR / 2, 0, YR / 2, YR]){
     g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke();
     g.fillText(v > 0 ? '+' + v : String(v), padL - 4, Y(v) + 4);
   }
@@ -1533,8 +1914,9 @@ function drawGraph(now, latest, cursor){
   while (from < graphPts.length && graphPts[from].t < now - span - 200) from++;
   const pts = graphPts.slice(from);
   const mask = S.hideSlide === '1'
-    ? computeShowMask(pts.length, k => pts[k].t, k => pts[k].c === null ? NaN : pts[k].m + pts[k].c / 100, 80)
+    ? computeShowMask(pts.length, k => pts[k].t, k => pts[k].c === null ? NaN : pts[k].m + pts[k].c / 100, 80, k => pts[k].m)
     : null;
+  if (mask) for (let k = 0; k < pts.length; k++){ if (pts[k].keep) mask[k] = 1; else if (pts[k].rel) mask[k] = 0; }   // 弾いた瞬間の雑音と指を離すときの揺れも隠す
   g.save(); g.beginPath(); g.rect(padL, 0, w - padL - padR, h); g.clip();
   drawPitchLines(g, pts.length, k => pts[k].t, k => pts[k].c, k => pts[k].m, X, Y, 80, 0, mask);
   drawNoteLabels(g, pts.length, k => pts[k].t, k => pts[k].c, k => pts[k].m, X, 80, mask, padL, 13);
@@ -1551,7 +1933,7 @@ function drawGraph(now, latest, cursor){
     const t = now - (1 - (x - padL) / (w - padL - padR)) * span;
     const k = nearestIndex(pts.length, i => pts[i].t, t, i => pts[i].c !== null && (!mask || mask[i]));
     if (k < 0 || Math.abs(X(pts[k].t) - x) > 6) return null;
-    return {x:X(pts[k].t), y:Y(Math.max(-50, Math.min(50, pts[k].c))), midi:pts[k].m, c:pts[k].c,
+    return {x:X(pts[k].t), y:Y(Math.max(-YR, Math.min(YR, pts[k].c))), midi:pts[k].m, c:pts[k].c,
             sub:`${((latest - pts[k].t) / 1000).toFixed(1)}秒前`};
   });
 }
@@ -1638,18 +2020,23 @@ const SLIDE_EDGE_CENTS_PER_SEC = 250; // スライドに隣接してこれより
 const MIN_VISIBLE_MS = 40;            // これより短く残った断片は隠す
 const SMOOTH_HALF_MS = 40;            // 速さを測る前に前後この範囲の中央値で揺れを抑える
 const SLOPE_BASE_MS = 50;             // 速さはこれ以上離れた点との差で測る
-function computeShowMask(n, getT, getMF, maxGapMs){
-  const T = new Float64Array(n), MF = new Float64Array(n);
+const TREND_HALF_MS = 120;            // 全体の動きを見る移動平均の半幅(往復0.24秒でビブラートを打ち消す)
+const TREND_BASE_MS = 100;            // 全体の動きの速さはこれ以上離れた点との差で測る
+const TREND_CENTS_PER_SEC = 450;      // 全体でもこれより速く動いていればスライド
+const TREND_EDGE_CENTS_PER_SEC = 200; // スライドの前後に広げるときの全体の動きの下限
+function computeShowMask(n, getT, getMF, maxGapMs, getMidi){
+  const T = new Float64Array(n), MF = new Float64Array(n), MI = new Int16Array(n);
   for (let k = 0; k < n; k++){ T[k] = getT(k); MF[k] = getMF(k); }
   const valid = k => MF[k] === MF[k];
+  for (let k = 0; k < n; k++) if (valid(k)) MI[k] = getMidi ? getMidi(k) : Math.round(MF[k]);
   // 0) フレームごとの揺れを抑えるため、前後の有効な点(同じ音・±SMOOTH_HALF_MS以内)の中央値を使う
   const SM = new Float64Array(n).fill(NaN), win = [];
   for (let k = 0; k < n; k++){
     if (!valid(k)) continue;
-    const midi = Math.round(MF[k]);
+    const midi = MI[k];
     win.length = 0;
-    for (let j = k; j >= 0 && T[k] - T[j] <= SMOOTH_HALF_MS; j--) if (valid(j) && Math.round(MF[j]) === midi) win.push(MF[j]);
-    for (let j = k + 1; j < n && T[j] - T[k] <= SMOOTH_HALF_MS; j++) if (valid(j) && Math.round(MF[j]) === midi) win.push(MF[j]);
+    for (let j = k; j >= 0 && T[k] - T[j] <= SMOOTH_HALF_MS; j--) if (valid(j) && MI[j] === midi) win.push(MF[j]);
+    for (let j = k + 1; j < n && T[j] - T[k] <= SMOOTH_HALF_MS; j++) if (valid(j) && MI[j] === midi) win.push(MF[j]);
     SM[k] = median(win);
   }
   // 1) 速さは SLOPE_BASE_MS 以上離れた点との差で測る(隣のフレームとの差は揺れに敏感すぎるため)
@@ -1665,16 +2052,36 @@ function computeShowMask(n, getT, getMF, maxGapMs){
     if (dt < SLOPE_BASE_MS || dt > SLOPE_BASE_MS + maxGapMs) continue;
     slope[k] = Math.abs(SM[k] - SM[b]) * 100 / (dt / 1000);
   }
-  // 2) 速く動いている点と、その前後で動き続けている点をスライドとみなす
+  // 1') 全体の動き: ビブラートの往復が打ち消し合う長さ(TREND_HALF_MS×2)の移動平均と、その変化の速さ
+  //     スライドは平均ごと動くが、ビブラートは平均がほとんど動かない
+  const TR = new Float64Array(n).fill(NaN), trend = new Float64Array(n).fill(0);
+  {
+    let a = 0, b = -1, sum = 0, cnt = 0;
+    for (let k = 0; k < n; k++){
+      if (!valid(k)) continue;
+      while (b + 1 < n && T[b + 1] <= T[k] + TREND_HALF_MS){ b++; if (valid(b)){ sum += MF[b]; cnt++; } }
+      while (a < n && T[a] < T[k] - TREND_HALF_MS){ if (a <= b && valid(a)){ sum -= MF[a]; cnt--; } a++; }
+      if (cnt > 0) TR[k] = sum / cnt;
+    }
+    let j2 = 0;
+    for (let k = 0; k < n; k++){
+      if (TR[k] !== TR[k]) continue;
+      while (j2 < k && T[k] - T[j2 + 1] >= TREND_BASE_MS) j2++;
+      let q = j2; while (q >= 0 && TR[q] !== TR[q]) q--;
+      if (q < 0 || q === k || T[k] - T[q] > TREND_BASE_MS + maxGapMs * 2) continue;
+      trend[k] = Math.abs(TR[k] - TR[q]) * 100 / ((T[k] - T[q]) / 1000);
+    }
+  }
+  // 2) 局所的にも全体でも速く動いている点と、その前後で動き続けている点をスライドとみなす
   const slide = new Uint8Array(n), queue = [];
-  for (let k = 0; k < n; k++) if (slope[k] > SLIDE_CENTS_PER_SEC){ slide[k] = 1; queue.push(k); }
+  for (let k = 0; k < n; k++) if (slope[k] > SLIDE_CENTS_PER_SEC && trend[k] > TREND_CENTS_PER_SEC){ slide[k] = 1; queue.push(k); }
   while (queue.length){
     const k = queue.pop();
     for (const step of [-1, 1]){
       let q = k + step;
       while (q >= 0 && q < n && !valid(q)) q += step;      // 検出の抜けは飛ばして隣を見る
       if (q < 0 || q >= n || slide[q] || Math.abs(T[q] - T[k]) > maxGapMs) continue;
-      if (slope[q] > SLIDE_EDGE_CENTS_PER_SEC){ slide[q] = 1; queue.push(q); }
+      if (slope[q] > SLIDE_EDGE_CENTS_PER_SEC && trend[q] > TREND_EDGE_CENTS_PER_SEC){ slide[q] = 1; queue.push(q); }
     }
   }
   // 平滑化で判定が前後にずれる分(SMOOTH_HALF_MS)だけ、スライド区間を前後に広げる
@@ -1695,7 +2102,7 @@ function computeShowMask(n, getT, getMF, maxGapMs){
   };
   for (let k = 0; k < n; k++){
     if (!valid(k)) continue;
-    if (s0 >= 0 && (Math.round(MF[k]) !== Math.round(MF[s0]) || T[k] - T[last] > maxGapMs)) close();
+    if (s0 >= 0 && (MI[k] !== MI[s0] || T[k] - T[last] > maxGapMs)) close();
     if (s0 < 0) s0 = k;
     last = k;
   }
@@ -1731,7 +2138,7 @@ function drawPitchLines(g, n, getT, getC, getM, X, Y, maxGap, from, mask){
     if (c === null || c !== c) continue;                       // 検出の抜けは飛ばす(短ければ前後の線をつなぐ)
     if (mask && !mask[k]){ flush(); prevM = null; continue; }   // スライド中として隠す点では線を切る
     const t = getT(k), m = getM(k);
-    const x = X(t), y = Y(Math.max(-50, Math.min(50, c)));
+    const x = X(t), y = Y(Math.max(-yRange(), Math.min(yRange(), c)));
     const col = Math.abs(c) <= S.thr ? COL_OK : (c > 0 ? COL_SHARP : COL_FLAT);
     const connect = path && m === prevM && t - prevT <= maxGap;
     if (!connect){
@@ -1754,20 +2161,21 @@ function drawPitchLines(g, n, getT, getC, getM, X, Y, maxGap, from, mask){
 
 function updateReadout(realNow, now){
   // now はグラフ用の時計(停止中は進まない)
-  while (recent.length && now - recent[0].t > SMOOTH_MS) recent.shift();
+  while (recent.length && realNow - recent[0].t > SMOOTH_MS) recent.shift();
   while (graphPts.length && now - graphPts[0].t > graphKeepMs()) graphPts.shift();
   // 最新の点から過去へたどり、同じ音で途切れていない範囲だけを使う(音が変わったらすぐ切り替える)
   const span = [];
   if (recent.length){
-    const lastMidi = Math.round(recent[recent.length - 1].mf);
+    const lastMidi = recent[recent.length - 1].m;
     for (let k = recent.length - 1; k >= 0; k--){
       const p = recent[k];
-      if (Math.round(p.mf) !== lastMidi) break;
+      if (p.m !== lastMidi) break;
       if (span.length && span[span.length - 1].t - p.t > 80) break;
       span.push(p);
     }
   }
-  const rd = reviewAvailable() ? reviewReading() : null;
+  const live = span.length >= 1 && realNow - span[0].t < SMOOTH_MS;   // 弾いている間はチューナーの表示を優先する
+  const rd = !live && reviewAvailable() ? reviewReading() : null;
   if (rd){
     el.note.textContent = noteName(rd.midi);
     el.note.className = cls(rd.c);
@@ -1775,12 +2183,12 @@ function updateReadout(realNow, now){
     el.cents.className = cls(rd.c);
     el.freq.textContent = '振り返り中';
     drawMeter(rd.c);
-  } else if (reviewAvailable() && rv.cursor !== null){
+  } else if (!live && reviewAvailable() && rv.cursor !== null){
     el.note.textContent = '—'; el.note.className = ''; el.cents.textContent = '\u00a0'; el.freq.textContent = '振り返り中';
     drawMeter(null);
-  } else if (span.length >= 1 && now - span[0].t < SMOOTH_MS){
+  } else if (live){
     const mf = median(span.map(p => p.mf));
-    const midi = Math.round(mf), c = (mf - midi) * 100;
+    const midi = span[0].m, c = (mf - midi) * 100;
     const f = median(span.map(p => p.f));
     el.note.textContent = noteName(midi);
     el.note.className = cls(c);
@@ -1791,12 +2199,9 @@ function updateReadout(realNow, now){
   } else {
     drawMeter(null);
   }
-  let viewEnd = now;
   const cursor = reviewAvailable() ? rv.cursor : null;
-  if (cursor !== null){
-    const sp = graphMs();
-    if (cursor < now - sp * 0.9) viewEnd = Math.min(now, cursor + sp * 0.5);
-  }
+  const viewEnd = graphViewEnd(now, cursor);
+  $('graphLatest').hidden = gview.follow;
   drawGraph(viewEnd, now, cursor);
   if (recInfo){
     el.recTime.textContent = fmtDur(recTimeAt(realNow) / 1000) + (recInfo.paused ? '(無音のため一時停止中)' : '');
@@ -1806,13 +2211,13 @@ function updateReadout(realNow, now){
 function loop(){
   const now = performance.now();
   const fromPlayback = (pb && pb.playing) || now < snippetUntil;
-  vSetActive(running || fromPlayback, now);
+  vSetActive((running && recOn) || fromPlayback, now);
   if (fromPlayback && pbAn) processPlayback(now);
-  else if (running && analyser){ processFrame(now); clockMark(vNow(now)); }
+  else if (running && analyser){ processFrame(now); if (recOn) clockMark(vNow(now)); }
   rvUpdate();
   updateReviewUI();
   recAutoPause(now, lastDb, running && !fromPlayback && now >= muteUntil);
-  el.mode.textContent = fromPlayback ? '録音を解析中' : (running ? '入力を解析中' : '');
+  el.mode.textContent = fromPlayback ? '録音を解析中' : (running ? (recOn ? '記録中' : 'チューナー(記録していません)') : '');
   if (pb){ pbUpdateUI(); highlightRows(); drawRecCurve(); }
   updateReadout(now, vNow(now));
   requestAnimationFrame(loop);
@@ -1821,21 +2226,31 @@ function loop(){
 /* ---------- 振り返り(直近の音のリングバッファ) ---------- */
 /* 入力の音を直近 S.ringSec 秒ぶんメモリに保持する。停止中はグラフ上で位置を選び、
    その位置から音を再生して、記録済みの音程と照らし合わせられる */
-const ring = {buf:null, cap:0, total:0, sr:48000, node:null, sink:null, workletReady:false};
+const ring = {buf:null, cap:0, total:0, sr:48000, node:null, sink:null, workletReady:false, skip:0, empty:0};
 const clockMap = [];   // グラフの時計(ms)と、その時点までに取り込んだ音のサンプル数の対応 {t, s}
 const rv = {cursor:null, playing:false, src:null, startS:0, ctxT0:0};
 
 const CAPTURE_CODE = `
 class RingCapture extends AudioWorkletProcessor {
-  constructor(){ super(); this.b = new Float32Array(512); this.n = 0; }
+  constructor(){ super(); this.b = new Float32Array(512); this.n = 0; this.last = -1; this.skip = 0; this.empty = 0; }
+  push(v){
+    this.b[this.n++] = v;
+    if (this.n === 512){
+      this.port.postMessage({b:this.b, skip:this.skip, empty:this.empty}, [this.b.buffer]);
+      this.b = new Float32Array(512); this.n = 0;
+    }
+  }
   process(inputs){
+    // 処理が飛んだ回数を数える(診断用)
+    if (this.last >= 0 && currentFrame - this.last !== 128) this.skip += Math.max(0, Math.round((currentFrame - this.last) / 128) - 1);
+    this.last = currentFrame;
     const inp = inputs[0];
     if (inp && inp.length){
       const a = inp[0], c = inp.length > 1 ? inp[1] : null;
-      for (let i = 0; i < a.length; i++){
-        this.b[this.n++] = c ? (a[i] + c[i]) * 0.5 : a[i];
-        if (this.n === 512){ this.port.postMessage(this.b, [this.b.buffer]); this.b = new Float32Array(512); this.n = 0; }
-      }
+      for (let i = 0; i < a.length; i++) this.push(c ? (a[i] + c[i]) * 0.5 : a[i]);
+    } else {
+      this.empty++;
+      for (let i = 0; i < 128; i++) this.push(0);   // 入力が来なかったときは無音で埋めて時間をそろえる
     }
     return true;
   }
@@ -1868,13 +2283,13 @@ async function ringConnect(){
       ring.workletReady = true;
     }
     const node = new AudioWorkletNode(ctx, 'ring-capture', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1]});
-    node.port.onmessage = e => { if (running) ringWrite(e.data); };
+    node.port.onmessage = e => { if (!recOn) return; ringWrite(e.data.b); ring.skip = e.data.skip; ring.empty = e.data.empty; };
     ring.node = node;
   }catch(e){
     // AudioWorklet が使えない環境では古い方式で取り込む
     const node = ctx.createScriptProcessor(1024, 2, 1);
     node.onaudioprocess = ev => {
-      if (!running) return;
+      if (!recOn) return;
       const ib = ev.inputBuffer, a = ib.getChannelData(0), b = ib.numberOfChannels > 1 ? ib.getChannelData(1) : null;
       const out = new Float32Array(a.length);
       for (let i = 0; i < a.length; i++) out[i] = b ? (a[i] + b[i]) * 0.5 : a[i];
@@ -1913,7 +2328,7 @@ const vtToSample = t => interp(clockMap, 't', t, 's');
 const sampleToVt = s => interp(clockMap, 's', s, 't');
 
 // 振り返りができる状態か(停止中で、保持している音があり、録音ファイルの再生中でない)
-function reviewAvailable(){ return !running && ring.total > 0 && clockMap.length > 1 && !(pb && pb.playing); }
+function reviewAvailable(){ return !recOn && ring.total > 0 && clockMap.length > 1 && !(pb && pb.playing); }
 function reviewRange(){ return [sampleToVt(ringOldestSample()), clockMap[clockMap.length - 1].t]; }
 function rvSetCursor(t){
   if (!reviewAvailable()) return;
@@ -1944,6 +2359,13 @@ function rvPlay(){
   src.start();
   rv.src = src; rv.startS = s; rv.ctxT0 = ctx.currentTime; rv.playing = true;
   src.onended = () => { if (rv.src === src){ rv.playing = false; rv.src = null; } };
+}
+// 直前の演奏の先頭(保持している範囲より前なら、保持している最も古い位置)へ移動し、左端付近に表示する
+function rvToStart(){
+  if (!reviewAvailable()) return;
+  const [a] = reviewRange();
+  rvSetCursor(runStartVt === null ? a : Math.max(a, runStartVt));
+  gview.follow = false; gview.end = rv.cursor + graphMs() * 0.9; gview.lastCursor = rv.cursor;
 }
 function rvToggle(){ rv.playing ? rvStop() : rvPlay(); }
 // 再生中はカーソルを再生位置に合わせて進める
@@ -1986,6 +2408,10 @@ function updateReviewUI(){
   const avail = ok ? Math.min(ring.total, ring.cap) / ring.sr : 0;
   $('ringInfo').textContent = ok ? `保持中: ${avail.toFixed(0)}秒` : '';
   $('reviewHint').hidden = !reviewAvailable();
+  const btn = $('rvPlayBtn'), label = rv.playing ? '■ 停止' : '▶ 選択位置から再生';
+  btn.hidden = !reviewAvailable();
+  $('rvHeadBtn').hidden = !reviewAvailable();
+  if (btn.textContent !== label) btn.textContent = label;
 }
 
 /* ---------- メトロノーム ---------- */
@@ -2063,26 +2489,42 @@ function dbOpen(){
 
 /* 集計の器。合計・二乗和・閾値超えを数えるヒストグラムを持つので、
    平均・ばらつき・着地・補正・閾値超え率を後から(閾値を変えても)計算し直せる */
-function newStat(key){ return {key, n:0, sum:0, sumSq:0, landN:0, landSum:0, fixKnown:0, fixN:0, fixSum:0, hist:new Array(51).fill(0)}; }
+// hs・hf は高い側(♯)・低い側(♭)だけのヒストグラム。sn はそれを数えた音の数(この仕組みより前の記録は含まない)
+function newStat(key){ return {key, n:0, sum:0, sumSq:0, landN:0, landSum:0, fixKnown:0, fixN:0, fixSum:0, hist:new Array(51).fill(0),
+                               sn:0, hs:new Array(51).fill(0), hf:new Array(51).fill(0)}; }
+function ensureSigned(s){ if (!s.hs){ s.hs = new Array(51).fill(0); s.hf = new Array(51).fill(0); s.sn = 0; } }
 function addStat(s, e){
   s.n++; s.sum += e.cents; s.sumSq += e.cents * e.cents;
   if (e.land !== null && e.land !== undefined){ s.landN++; s.landSum += e.land; }
   if (e.fix !== undefined){ s.fixKnown++; if (e.fix !== null){ s.fixN++; s.fixSum += e.fix; } }
-  s.hist[Math.min(50, Math.round(Math.abs(e.cents)))]++;
+  const bin = Math.min(50, Math.round(Math.abs(e.cents)));
+  s.hist[bin]++;
+  ensureSigned(s); s.sn++;
+  if (e.cents > 0) s.hs[bin]++; else if (e.cents < 0) s.hf[bin]++;
 }
 function mergeStat(a, b){
   for (const k of ['n','sum','sumSq','landN','landSum','fixKnown','fixN','fixSum']) a[k] += b[k];
   for (let i = 0; i <= 50; i++) a.hist[i] += b.hist[i];
+  ensureSigned(a);
+  if (b.hs){ a.sn += b.sn; for (let i = 0; i <= 50; i++){ a.hs[i] += b.hs[i]; a.hf[i] += b.hf[i]; } }
 }
+/* 集計キー: n:45(実音)・d:3(度数)。ブラインドの印がある音は bn:45/vn:45 のように
+   「ブラインド(b)」か「見ながら(v)」の集計にも同時に足す */
 function statKeys(e){
   const keys = ['n:' + e.midi];
   if (e.hit && e.deg) keys.push('d:' + e.deg);
+  const mode = e.blind === 1 ? 'b' : (e.blind === 0 ? 'v' : null);
+  if (mode) for (const k of keys.slice()) keys.push(mode + k);
   return keys;
 }
+const MODE_PREFIX = {all:'', vis:'v', blind:'b'};
+const MODE_LABEL = {all:'すべて', vis:'見ながら', blind:'ブラインド'};
+function keyMode(k){ return k[0] === 'b' ? 'blind' : (k[0] === 'v' ? 'vis' : 'all'); }
+function keyBase(k){ return keyMode(k) === 'all' ? k : k.slice(1); }
 function emptyMaps(){ return {note:new Map(), deg:new Map()}; }
 function addToMaps(maps, e){
   for (const key of statKeys(e)){
-    const m = key[0] === 'n' ? maps.note : maps.deg;
+    const m = keyBase(key)[0] === 'n' ? maps.note : maps.deg;
     if (!m.has(key)) m.set(key, newStat(key));
     addStat(m.get(key), e);
   }
@@ -2186,7 +2628,7 @@ async function loadBase(){
     const [per, sk] = splitKey(st.key);
     if (!periods.has(per)) periods.set(per, emptyMaps());
     for (const maps of [periods.get(per), totals]){
-      const m = sk[0] === 'n' ? maps.note : maps.deg;
+      const m = keyBase(sk)[0] === 'n' ? maps.note : maps.deg;
       if (!m.has(sk)) m.set(sk, newStat(sk));
       mergeStat(m.get(sk), st);
     }
@@ -2258,21 +2700,23 @@ function currentMaps(){
     list.push(baseOther[by]);
     if (S.scope === 'all') list.push(totalsMaps[by]);
   }
-  const out = new Map();
-  for (const m of list) for (const [k, s] of m){ if (!out.has(k)) out.set(k, newStat(k)); mergeStat(out.get(k), s); }
+  const out = new Map(), mode = S.viewMode || 'all';
+  for (const m of list) for (const [k, s] of m){ if (keyMode(k) !== mode) continue; if (!out.has(k)) out.set(k, newStat(k)); mergeStat(out.get(k), s); }
   return out;
 }
 
 function statRow(s){
-  const sk = splitKey(s.key)[1];
+  const full = splitKey(s.key)[1], sk = keyBase(full);
   const byDeg = sk[0] === 'd', id = sk.slice(2);
   const mean = s.sum / s.n;
   const sd = Math.sqrt(Math.max(0, s.sumSq / s.n - mean * mean));
-  let overN = 0;
-  for (let i = 0; i <= 50; i++) if (i > S.thr) overN += s.hist[i];
+  let overN = 0, overS = 0, overF = 0;
+  for (let i = 0; i <= 50; i++) if (i > S.thr){ overN += s.hist[i]; if (s.hs){ overS += s.hs[i]; overF += s.hf[i]; } }
+  const sn = s.hs ? s.sn : 0;
   const midi = byDeg ? null : Number(id);
-  return {key:id, label: byDeg ? id + ' 度' : noteName(midi), order: byDeg ? DEG_NAMES.indexOf(id) : midi,
+  return {key:id, mode:keyMode(full), label: byDeg ? id + ' 度' : noteName(midi), order: byDeg ? DEG_NAMES.indexOf(id) : midi,
           n:s.n, mean, sd, over:overN / s.n,
+          overS: sn ? overS / sn : null, overF: sn ? overF / sn : null, signedPart: sn > 0 && sn < s.n,
           land: s.landN ? s.landSum / s.landN : null, fix: s.fixN ? s.fixSum / s.fixN : null,
           unreached: s.fixKnown ? (s.fixKnown - s.fixN) / s.fixKnown : 0, refMidi:midi};
 }
@@ -2286,6 +2730,105 @@ function summarize(maps){
   return rows.sort(cmp);
 }
 
+/* 偏りのグラフ: 1行に1音。0セントを中心に、平均のズレを棒・ばらつきを細線・着地を丸で描く */
+let biasRows = null, biasHover = null;
+const BIAS_ROW = 24, BIAS_TOP = 22, BIAS_BOTTOM = 22, BIAS_MIN_N = 5;
+function drawBias(rows){
+  if (rows !== undefined) biasRows = rows;
+  const cv = $('biasChart');
+  const list = biasRows || [];
+  const h = BIAS_TOP + Math.max(1, list.length) * BIAS_ROW + BIAS_BOTTOM;
+  if (cv.style.height !== h + 'px') cv.style.height = h + 'px';
+  const {g, w} = fitCanvas(cv);
+  g.clearRect(0, 0, w, h);
+  g.font = '12px system-ui'; g.textBaseline = 'middle';
+  if (!list.length){
+    g.fillStyle = '#8b919c'; g.textAlign = 'left';
+    g.fillText(biasRows ? '記録はまだありません' : '読み込み中…', 8, BIAS_TOP + BIAS_ROW / 2);
+    return;
+  }
+  // 横軸の範囲: 平均±ばらつきが収まる範囲を10セント単位で(最小±20・最大±50)
+  let need = S.thr + 5;
+  for (const r of list) need = Math.max(need, Math.abs(r.mean) + r.sd, r.land === null ? 0 : Math.abs(r.land));
+  const R = Math.min(50, Math.max(20, Math.ceil(need / 10) * 10));
+  const padL = 58, padR = 44, X = c => padL + (Math.max(-R, Math.min(R, c)) + R) / (2 * R) * (w - padL - padR);
+  const yEnd = BIAS_TOP + list.length * BIAS_ROW;
+  // 閾値の帯・目盛り
+  g.fillStyle = 'rgba(76,195,138,0.10)';
+  g.fillRect(X(-S.thr), BIAS_TOP, X(S.thr) - X(-S.thr), yEnd - BIAS_TOP);
+  const step = R <= 20 ? 5 : 10;
+  g.textAlign = 'center'; g.font = '11px system-ui';
+  for (let v = -R; v <= R; v += step){
+    g.strokeStyle = v === 0 ? '#5a606b' : '#2c3038'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(Math.round(X(v)) + 0.5, BIAS_TOP); g.lineTo(Math.round(X(v)) + 0.5, yEnd); g.stroke();
+    g.fillStyle = '#8b919c'; g.fillText(v > 0 ? '+' + v : String(v), X(v), yEnd + 12);
+  }
+  g.fillStyle = '#8b919c'; g.textAlign = 'right'; g.font = '11px system-ui'; g.fillText('◀ フラット', X(0) - 8, 10);
+  g.textAlign = 'left'; g.fillText('シャープ ▶', X(0) + 8, 10);
+  list.forEach((r, i) => {
+    const y = BIAS_TOP + i * BIAS_ROW + BIAS_ROW / 2;
+    const weak = r.n < BIAS_MIN_N;
+    if (biasHover === i){ g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(0, y - BIAS_ROW / 2, w, BIAS_ROW); }
+    g.globalAlpha = weak ? 0.4 : 1;
+    // 音名と回数(文字は文字色。色は横の棒が担う)
+    g.font = '12px system-ui'; g.fillStyle = '#e6e8ec'; g.textAlign = 'right'; g.fillText(r.label, padL - 10, y);
+    g.fillStyle = '#8b919c'; g.textAlign = 'left'; g.font = '11px system-ui'; g.fillText(r.n + '回', w - padR + 6, y);
+    // ばらつき
+    g.strokeStyle = '#8b919c'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(X(r.mean - r.sd), y); g.lineTo(X(r.mean + r.sd), y); g.stroke();
+    // 平均のズレ(0から伸びる棒・先端は丸める)
+    const x0 = X(0), x1 = X(r.mean), bh = 8;
+    g.fillStyle = r.mean > 0 ? COL_SHARP : COL_FLAT;
+    const left = Math.min(x0, x1), bw = Math.max(2, Math.abs(x1 - x0));
+    g.beginPath();
+    if (g.roundRect){
+      const rad = Math.min(4, bw / 2);
+      g.roundRect(left, y - bh / 2, bw, bh, r.mean > 0 ? [0, rad, rad, 0] : [rad, 0, 0, rad]);
+    } else g.rect(left, y - bh / 2, bw, bh);
+    g.fill();
+    // 着地(背景色の縁取りで棒と重なっても見えるようにする)
+    if (r.land !== null){
+      g.lineWidth = 4; g.strokeStyle = '#1d2026';
+      g.beginPath(); g.arc(X(r.land), y, 5, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 2; g.strokeStyle = '#e6e8ec';
+      g.beginPath(); g.arc(X(r.land), y, 5, 0, Math.PI * 2); g.stroke();
+    }
+    g.globalAlpha = 1;
+  });
+  // ツールチップ
+  if (biasHover !== null && list[biasHover]){
+    const r = list[biasHover], dg = S.centsDigits === '0.1' ? 1 : 0;
+    const lines = [`${r.label}  ${r.n}回`, `平均 ${fmtC(r.mean)}・ばらつき ${r.sd.toFixed(dg)}`,
+                   `着地 ${r.land === null ? '—' : fmtC(r.land)}・閾値超え ${Math.round(r.over * 100)}%` + (r.overS === null ? '' : `(♯${Math.round(r.overS * 100)}・♭${Math.round(r.overF * 100)})`)];
+    g.font = '12px system-ui';
+    const tw = Math.max(...lines.map(t => g.measureText(t).width)) + 16, th = 56;
+    const yr = BIAS_TOP + biasHover * BIAS_ROW;
+    let ty = yr + BIAS_ROW + 2; if (ty + th > h) ty = yr - th - 2; ty = Math.max(0, ty);
+    const tx = Math.max(4, Math.min(w - tw - 4, X(r.mean) - tw / 2));
+    g.fillStyle = 'rgba(16,18,22,0.94)'; g.strokeStyle = '#3a404b'; g.lineWidth = 1;
+    g.fillRect(tx, ty, tw, th); g.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    g.textAlign = 'left';
+    lines.forEach((t, k) => { g.fillStyle = k === 0 ? '#e6e8ec' : '#b8bdc6'; g.fillText(t, tx + 8, ty + 11 + k * 17); });
+  }
+}
+function biasRowAt(e){
+  const cv = $('biasChart'), y = e.clientY - cv.getBoundingClientRect().top;
+  const i = Math.floor((y - BIAS_TOP) / BIAS_ROW);
+  return biasRows && i >= 0 && i < biasRows.length ? i : null;
+}
+$('biasChart').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const i = biasRowAt(e); if (i !== biasHover){ biasHover = i; drawBias(); } });
+$('biasChart').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && biasHover !== null){ biasHover = null; drawBias(); } });
+$('biasChart').addEventListener('click', e => { if (e.pointerType === 'mouse') return; const i = biasRowAt(e); biasHover = i === biasHover ? null : i; drawBias(); });
+window.addEventListener('resize', () => drawBias());
+
+// 閾値超え率: 全体と、そのうち高い側(♯)・低い側(♭)の内訳
+function overText(r){
+  const t = `${Math.round(r.over * 100)}%`;
+  if (r.overS === null) return t;
+  const part = r.signedPart ? '<span class="dim" title="内訳はこの機能を入れたあとの記録だけで計算しています">*</span>' : '';
+  return `${t} <span class="dim">(</span><span style="color:var(--sharp)">♯${Math.round(r.overS * 100)}</span>` +
+         `<span class="dim">・</span><span style="color:var(--flat)">♭${Math.round(r.overF * 100)}</span><span class="dim">)</span>${part}`;
+}
 function fixText(fix, unreached){
   const base = fix === null ? '—' : Math.round(fix) + 'ms';
   return unreached > 0 ? `${base}<span class="dim">(未達${Math.round(unreached * 100)}%)</span>` : base;
@@ -2293,8 +2836,9 @@ function fixText(fix, unreached){
 
 function renderTables(){
   const byDeg = S.groupBy === 'deg';
-  el.sumTitle.textContent = `${byDeg ? '度数ごとの集計(課題モードで狙った音)' : '実音ごとの集計'}・${SCOPE_LABEL[S.scope]}`;
+  el.sumTitle.textContent = `${byDeg ? '度数ごとの集計(課題モードで狙った音)' : '実音ごとの集計'}・${SCOPE_LABEL[S.scope]}・${MODE_LABEL[S.viewMode || 'all']}`;
   el.sumKey.textContent = byDeg ? '度数' : '実音';
+  $('biasTitle').textContent = `どの音がどちらに偏っているか・${byDeg ? '度数ごと' : '実音ごと'}・${SCOPE_LABEL[S.scope]}・${MODE_LABEL[S.viewMode || 'all']}`;
   const rows = summarize();
   if (!rows){
     el.sumBody.innerHTML = '<tr><td colspan="8" class="dim">保存された記録を読み込んでいます…</td></tr>';
@@ -2304,11 +2848,12 @@ function renderTables(){
       `<td>${r.sd.toFixed(S.centsDigits === '0.1' ? 1 : 0)}</td>` +
       `<td class="${r.land === null ? '' : cls(r.land)}">${r.land === null ? '—' : fmtC(r.land)}</td>` +
       `<td>${fixText(r.fix, r.unreached)}</td>` +
-      `<td>${Math.round(r.over * 100)}%</td>` +
+      `<td>${overText(r)}</td>` +
       `<td>${r.refMidi === null ? '' : `<button class="mini" data-ref="${r.refMidi}">♪</button>`}</td></tr>`).join('') ||
       `<tr><td colspan="8" class="dim">${byDeg ? '課題モードの記録はまだありません' : '記録はまだありません'}</td></tr>`;
   }
 
+  drawBias(rows);
   const start = Math.max(0, LOG.length - 300);
   let html = '';
   for (let i = LOG.length - 1; i >= start; i--){
@@ -2321,7 +2866,7 @@ function renderTables(){
     const deg = e.deg ? (e.hit === false ? `${e.deg}<span class="dim">(目標${e.target})</span>` : e.deg) : '';
     const land = e.land === null || e.land === undefined ? '—' : `<span class="${cls(e.land)}">${fmtC(e.land)}</span>`;
     const fix = e.fix === undefined ? '—' : (e.fix === null ? '<span class="dim">未達</span>' : e.fix + 'ms');
-    const shortMark = e.short ? '<span class="dim">(短)</span>' : '';
+    const shortMark = (e.short ? '<span class="dim">(短)</span>' : '') + (e.blind === 1 ? '<span class="dim" title="ブラインドで弾いた音">(ブ)</span>' : '');
     html += `<tr${dat}${rowCls}><td>${time}</td><td>${e.note}${shortMark}</td><td>${deg}</td>` +
             `<td class="${cls(e.cents)}">${fmtC(e.cents)}</td><td>${land}</td><td>${fix}</td>` +
             `<td><span class="btns">` +
@@ -2367,16 +2912,17 @@ function isoLocal(ts){
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 const csvVal = v => (v === null || v === undefined) ? '' : v;
-function sumHead(){ return `回数,平均(セント),ばらつき(セント),着地平均(セント),補正平均(ms),補正未達率,閾値超え率(閾値±${S.thr})`; }
+function sumHead(){ return `回数,平均(セント),ばらつき(セント),着地平均(セント),補正平均(ms),補正未達率,閾値超え率(閾値±${S.thr}),高い側(♯)の超え率,低い側(♭)の超え率`; }
 function sumCells(r){
   return [r.n, r.mean.toFixed(1), r.sd.toFixed(1), r.land === null ? '' : r.land.toFixed(1),
-          r.fix === null ? '' : Math.round(r.fix), Math.round(r.unreached * 100) + '%', Math.round(r.over * 100) + '%'];
+          r.fix === null ? '' : Math.round(r.fix), Math.round(r.unreached * 100) + '%', Math.round(r.over * 100) + '%',
+          r.overS === null ? '' : Math.round(r.overS * 100) + '%', r.overF === null ? '' : Math.round(r.overF * 100) + '%'];
 }
 
 $('csvLog').addEventListener('click', async () => {
   const list = S.scope === 'session' ? LOG.filter(e => e.session === SESSION_ID) : await getStoredNotes();
   const lines = ['セッション開始,日時,実音,MIDI,ズレ(セント),着地(セント),補正(ms),最大ズレ(セント),長さ(ms),閾値超え(現在の閾値),' +
-                 '課題ID,目標,度数,目標どおり,録音ファイル,録音内の位置(秒)'];
+                 '課題ID,目標,度数,目標どおり,録音ファイル,録音内の位置(秒),ブラインド'];
   for (const e of list){
     const rf = e.rec !== undefined ? `fretless_rec_${e.rec}` : '';
     const off = e.off !== undefined ? e.off.toFixed(3) : '';
@@ -2384,7 +2930,7 @@ $('csvLog').addEventListener('click', async () => {
     lines.push([e.session ? isoLocal(e.session) : '', isoLocal(e.ts), e.note, e.midi, e.cents, csvVal(e.land),
                 e.fix === undefined ? '' : (e.fix === null ? '未達' : e.fix),
                 e.max, e.dur, Math.abs(e.cents) > S.thr ? 1 : 0,
-                csvVal(e.task), csvVal(e.target), csvVal(e.deg), hit, rf, off].join(','));
+                csvVal(e.task), csvVal(e.target), csvVal(e.deg), hit, rf, off, csvVal(e.blind)].join(','));
   }
   download(`fretless_log_${S.scope === 'session' ? 'session' : '30days'}_${stamp()}.csv`, lines.join('\n'));
 });
@@ -2395,7 +2941,7 @@ $('csvSum').addEventListener('click', () => {
   const byDeg = S.groupBy === 'deg';
   const lines = [`${byDeg ? '度数' : '実音'},${sumHead()}`];
   for (const r of rows) lines.push([r.label, ...sumCells(r)].join(','));
-  download(`fretless_summary_${S.scope}_${byDeg ? 'degree' : 'note'}_${stamp()}.csv`, lines.join('\n'));
+  download(`fretless_summary_${S.scope}_${S.viewMode || 'all'}_${byDeg ? 'degree' : 'note'}_${stamp()}.csv`, lines.join('\n'));
 });
 
 // 年・月・セッションごとの集計を1つのCSVにまとめる
@@ -2407,11 +2953,13 @@ $('csvSessions').addEventListener('click', async () => {
     if (!bySession.has(sid)) bySession.set(sid, emptyMaps());
     addToMaps(bySession.get(sid), e);
   }
-  const lines = [`区分,期間,単位,実音・度数,${sumHead()}`];
+  const lines = [`区分,期間,練習の種類,単位,実音・度数,${sumHead()}`];
   const pushMaps = (kind, label, maps) => {
     for (const [unit, m] of [['実音', maps.note], ['度数', maps.deg]]){
-      const rows = [...m.values()].filter(x => x.n).map(statRow).sort((a, b) => a.order - b.order);
-      for (const r of rows) lines.push([kind, label, unit, r.label, ...sumCells(r)].join(','));
+      const rows = [...m.values()].filter(x => x.n).map(statRow);
+      for (const mode of ['all', 'vis', 'blind'])
+        for (const r of rows.filter(x => x.mode === mode).sort((a, b) => a.order - b.order))
+          lines.push([kind, label, MODE_LABEL[mode], unit, r.label, ...sumCells(r)].join(','));
     }
   };
   const pers = [...periodMaps.keys()];
@@ -2455,12 +3003,13 @@ document.addEventListener('keydown', e => {
   if (spaceTarget(e)){
     e.preventDefault();                  // ページのスクロールやボタンの押下を防ぐ
     if (e.repeat) return;
-    if (running) stop(); else { rvStop(); start(); }
+    toggleRec();
     return;
   }
   // 振り返りの操作(停止中のみ)
   if (typingTarget(e) || e.ctrlKey || e.altKey || e.metaKey || !reviewAvailable()) return;
   if (e.code === 'Enter' || e.code === 'NumpadEnter'){ e.preventDefault(); if (!e.repeat) rvToggle(); }
+  else if (e.code === 'Home'){ e.preventDefault(); rvToStart(); }
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
     e.preventDefault();
     const step = (e.shiftKey ? 200 : 1000) * (e.code === 'ArrowLeft' ? -1 : 1);
@@ -2468,33 +3017,71 @@ document.addEventListener('keydown', e => {
     rvSetCursor((rv.cursor === null ? b : rv.cursor) + step);
   }
 });
-el.graph.addEventListener('mousedown', e => {
-  if (!reviewAvailable() || !graphView) return;
-  const x = e.clientX - el.graph.getBoundingClientRect().left;
+/* グラフの操作: ドラッグ・スワイプで横に移動、動かさずに離したら「タップ」
+   タップは、振り返り中なら再生位置の指定、タッチ操作ならその位置の音程を数秒表示 */
+let gdrag = null, lastTap = 0, tapTimer = null;
+el.graph.addEventListener('pointerdown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  gdrag = {id:e.pointerId, x0:e.clientX, y0:e.clientY, lastX:e.clientX, moved:false, type:e.pointerType};
+  try{ el.graph.setPointerCapture(e.pointerId); }catch(err){}
+});
+el.graph.addEventListener('pointermove', e => {
+  if (!gdrag || e.pointerId !== gdrag.id) return;
+  if (!gdrag.moved && Math.abs(e.clientX - gdrag.x0) > 6 && Math.abs(e.clientX - gdrag.x0) > Math.abs(e.clientY - gdrag.y0)) gdrag.moved = true;
+  if (gdrag.moved){ panGraph(e.clientX - gdrag.lastX); gdrag.lastX = e.clientX; }
+});
+el.graph.addEventListener('pointerup', e => {
+  if (!gdrag || e.pointerId !== gdrag.id) return;
+  const d = gdrag; gdrag = null;
+  if (!d.moved) graphTap(e.clientX - el.graph.getBoundingClientRect().left, d.type);
+});
+el.graph.addEventListener('pointercancel', () => { gdrag = null; });
+el.graph.addEventListener('wheel', e => {
+  // 横方向のスクロール(トラックパッド)か、Shift+ホイールのときだけ横に動かす
+  const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+  if (!dx) return;
+  e.preventDefault();
+  panGraph(-dx);
+}, {passive:false});
+el.graph.addEventListener('dblclick', graphToLatest);
+function graphTap(x, type){
+  if (!graphView) return;
+  const now0 = performance.now();
+  const doubleTap = type !== 'mouse' && now0 - lastTap < 350;
+  lastTap = now0;
+  if (doubleTap){ graphToLatest(); return; }
   const {now, span, padL, padR, w} = graphView;
   if (x < padL || x > w - padR) return;
-  rvSetCursor(now - (1 - (x - padL) / (w - padL - padR)) * span);
-});
+  if (reviewAvailable()){ rvSetCursor(now - (1 - (x - padL) / (w - padL - padR)) * span); return; }
+  if (type !== 'mouse'){
+    // タッチ操作にはマウスオーバーがないので、タップした位置の音程を数秒表示する
+    hoverX.set(el.graph, x);
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => hoverX.delete(el.graph), 3000);
+  }
+}
 document.addEventListener('keyup', e => { if (spaceTarget(e)) e.preventDefault(); });
 
 /* ---------- 設定の初期化 ---------- */
 $('resetSettings').addEventListener('click', () => {
   if (!confirm('入力デバイスとチャンネル以外の設定を初期値に戻しますか?')) return;
-  const keep = {deviceId:S.deviceId, channel:S.channel};
+  const keep = {deviceId:S.deviceId, channel:S.channel, micOn:S.micOn};
   Object.assign(S, DEFAULTS, keep);
   saveSettings();
   // ページを読み込み直さずに画面の値だけを戻す(セッションや録音はそのまま)
   const ids = ['a4','thr','beepMode','volDb','clarity','sortBy','groupBy','refOct','refVol','droneNote','droneOct',
-               'recKbps','recAuto','taskType','taskRoot','taskRootOct','taskScale','taskLo','taskHi','taskOrder','taskSeq',
-               'hideSlide','centsDigits','scope','rcZoom','graphSec','meterStyle',
-               'bpm','metroBeats','metroVol','metroLink','metroMute'];
+               'recKbps','recAuto','latency','dropFix','taskType','taskRoot','taskRootOct','taskScale','taskLo','taskHi','taskOrder','taskSeq',
+               'hideSlide','centsDigits','scope','viewMode','rcZoom','graphSec','meterStyle',
+               'bpm','metroBeats','metroVol','metroLink','metroMute','yRange','source'];
   for (const id of ids){ const c = $(id); if (c && !c.disabled) c.value = S[id]; }
   $('beepOn').value = S.beepOn ? '1' : '0';
-  showTaskType(); updateDrone(); renderTables(); renderTask(); applyMeterStyle();
+  showTaskType(); updateDrone(); renderTables(); renderTask(); applyMeterStyle(); applyBlind();
 });
 
 /* ---------- 開始 ---------- */
-el.start.addEventListener('click', () => { running ? stop() : start(); });
+$('ringBtn').addEventListener('click', e => { toggleRec(); e.currentTarget.blur(); });
+$('micBtn').addEventListener('click', e => { setMic(!running); e.currentTarget.blur(); });
+$('blindBtn').addEventListener('click', e => { S.blind = S.blind === '1' ? '0' : '1'; saveSettings(); applyBlind(); e.currentTarget.blur(); });
 el.recBtn.addEventListener('click', () => { recInfo ? stopRec() : startRec(); });
 el.droneBtn.addEventListener('click', toggleDrone);
 document.addEventListener('visibilitychange', async () => {
@@ -2507,6 +3094,10 @@ window.addEventListener('beforeunload', e => {
   if (unsaved){ e.preventDefault(); e.returnValue = ''; }
 });
 trackHover(el.graph);
+$('graphLatest').addEventListener('click', graphToLatest);
+$('rvPlayBtn').addEventListener('click', e => { rvToggle(); e.currentTarget.blur(); });
+$('rvHeadBtn').addEventListener('click', e => { rvToStart(); e.currentTarget.blur(); });
+applyBlind();
 trackHover(rcEl);
 fftPrepare(8192);   // 三角関数の表はページを開いたときに一度だけ計算して保持する
 bindSettings();
