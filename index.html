@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音程トレーナー</title>
+<style>
+:root{
+  --bg:#14161a;--panel:#1d2026;--line:#2c3038;--text:#e6e8ec;--muted:#8b919c;
+  --ok:#4cc38a;--sharp:#e5534b;--flat:#4a90e2;--accent:#d9a441;--rec:#e5534b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:600}
+#status{color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;max-width:1300px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.panel h2{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:600}
+.panel h2:first-child{margin-top:0}
+.full{grid-column:1/-1}
+button{background:#2b3039;color:var(--text);border:1px solid #3a404b;border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer}
+button:hover{background:#343a45}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:var(--accent);color:#1a1a1a;border-color:var(--accent);font-weight:600}
+button.rec-on{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:600}
+button.mini{padding:3px 7px;font-size:12px}
+select,input[type=number],input[type=text]{background:#12141a;color:var(--text);border:1px solid #3a404b;border-radius:6px;padding:5px 6px;font-size:13px}
+input[type=number]{width:80px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.hint{color:var(--muted);font-size:11px;margin:2px 0 8px;line-height:1.5}
+#readout{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:8px}
+#note{font-size:64px;font-weight:700;min-width:150px;font-variant-numeric:tabular-nums}
+#cents{font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;min-width:140px}
+#freq{color:var(--muted);font-variant-numeric:tabular-nums}
+#mode{font-size:12px;color:var(--muted);margin-left:auto}
+canvas{width:100%;display:block;background:#101216;border-radius:6px}
+#meter{height:70px;margin-bottom:10px}
+#graph{height:200px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}
+td:first-child,th:first-child{text-align:left}
+.scroll{max-height:340px;overflow:auto}
+.sharp{color:var(--sharp)}.flat{color:var(--flat)}.ok{color:var(--ok)}.dim{color:var(--muted)}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1000px){.tables{grid-template-columns:1fr}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.legend{color:var(--muted);font-size:12px}
+#recList{list-style:none;padding:0;margin:6px 0 0}
+#recList li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+#recTime{font-variant-numeric:tabular-nums;color:var(--rec);font-weight:600;font-size:12px}
+.btns{display:flex;gap:4px;justify-content:flex-end}
+.pbbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:6px;background:#171a1f}
+.pbbar[hidden]{display:none}
+#pbSeek{flex:1;min-width:160px}
+#recCurve{flex-basis:100%;height:170px;cursor:pointer}
+#pbLabel{color:var(--accent);font-size:12px;font-weight:600}
+#pbTime{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+tr.playing td{background:#2c3340}
+tr.wrong td{color:var(--muted)}
+/* 課題モード */
+.task{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#171a1f}
+.task-controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.task-controls label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+#taskSeq{width:100%;margin-top:6px}
+#taskView{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:10px}
+#taskView[hidden]{display:none}
+#taskTarget{font-size:48px;font-weight:700;color:var(--accent);min-width:130px}
+#taskDeg{font-size:20px;color:var(--muted)}
+#taskNext{font-size:18px;color:var(--muted);letter-spacing:.05em}
+#taskInfo{font-size:13px;margin-left:auto;text-align:right;line-height:1.6}
+#taskResult{margin-top:8px;font-size:13px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>音程トレーナー</h1>
+  <button id="startBtn" class="primary">開始</button>
+  <span id="status">停止中</span>
+</header>
+
+<main>
+  <section class="panel">
+    <div id="readout">
+      <div id="note">—</div>
+      <div id="cents">&nbsp;</div>
+      <div id="freq">&nbsp;</div>
+      <div id="mode"></div>
+    </div>
+    <canvas id="meter"></canvas>
+    <canvas id="graph"></canvas>
+    <div class="legend">直近10秒の音程の推移。中央線が0セント、点線が閾値です。音が途切れたときや別の音に変わったときは線が切れます。</div>
+    <div id="pbBar" class="pbbar" hidden>
+      <canvas id="recCurve"></canvas>
+      <span id="pbLabel"></span>
+      <button id="pbBack" class="mini">−5秒</button>
+      <button id="pbToggle" class="mini">一時停止</button>
+      <button id="pbFwd" class="mini">+5秒</button>
+      <input id="pbSeek" type="range" min="0" max="1000" value="0">
+      <span id="pbTime"></span>
+      <label class="legend">表示幅
+        <select id="rcZoom">
+          <option value="all">全体</option>
+          <option value="60">60秒</option>
+          <option value="30">30秒</option>
+          <option value="10">10秒</option>
+        </select></label>
+      <button id="pbClose" class="mini">閉じる</button>
+    </div>
+
+    <div class="task">
+      <div class="task-controls">
+        <strong style="font-size:13px">課題モード</strong>
+        <label>種類
+          <select id="taskType">
+            <option value="scale">スケール</option>
+            <option value="seq">音列を入力</option>
+          </select></label>
+        <label>ルート
+          <select id="taskRoot"></select><select id="taskRootOct"></select></label>
+        <span id="scaleOpts" class="task-controls">
+          <label>スケール
+            <select id="taskScale">
+              <option value="major">メジャー</option>
+              <option value="minor">ナチュラルマイナー</option>
+              <option value="majpent">メジャーペンタ</option>
+              <option value="minpent">マイナーペンタ</option>
+              <option value="ryukyu">琉球音階</option>
+              <option value="triad">メジャートライアド</option>
+              <option value="dom7">ドミナント7th</option>
+              <option value="chrom">クロマチック</option>
+            </select></label>
+          <label>音域
+            <select id="taskLo"></select>〜<select id="taskHi"></select></label>
+          <label>順番
+            <select id="taskOrder">
+              <option value="updown">上行→下行</option>
+              <option value="up">上行</option>
+              <option value="down">下行</option>
+              <option value="random">ランダム(16音)</option>
+            </select></label>
+        </span>
+        <button id="taskBtn" class="mini">課題を開始</button>
+      </div>
+      <input id="taskSeq" type="text" placeholder="例: G2 C3 E3 C3 E3 D3 (音名+オクターブをスペース区切り。♭はbで入力)" hidden>
+      <div id="taskView" hidden>
+        <div><div id="taskTarget">—</div><div id="taskDeg"></div></div>
+        <div id="taskNext"></div>
+        <div id="taskInfo"></div>
+      </div>
+      <div id="taskResult"></div>
+      <div class="hint">正しい音を弾くと自動で次の課題に進みます。違う音を弾いた場合は進まずに記録だけします。度数はルートから数えた平均律の度数です。</div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h2>入力</h2>
+    <div class="row"><label for="device">入力デバイス</label>
+      <select id="device"><option value="">既定</option></select></div>
+    <div class="row"><label for="channel">チャンネル</label>
+      <select id="channel">
+        <option value="mix">ミックス</option>
+        <option value="L">左(IN1)</option>
+        <option value="R">右(IN2)</option>
+      </select></div>
+    <div class="hint">UR22のINPUT 2に挿した場合は「右(IN2)」が確実です。</div>
+
+    <h2>録音</h2>
+    <div class="row">
+      <button id="recBtn" disabled>● 録音開始</button>
+      <span id="recTime"></span>
+    </div>
+    <div class="row"><label for="recKbps">音質</label>
+      <select id="recKbps">
+        <option value="32">低(32kbps・約0.24MB/分)</option>
+        <option value="64">標準(64kbps・約0.48MB/分)</option>
+        <option value="128">高(128kbps・約0.96MB/分)</option>
+      </select></div>
+    <div class="row"><label for="recAuto">無音のときは一時停止</label>
+      <select id="recAuto">
+        <option value="1">オン(2秒後)</option>
+        <option value="0">オフ</option>
+      </select></div>
+    <div class="row">
+      <label class="legend" for="recLoad">保存した録音を読み込む</label>
+      <input id="recLoad" type="file" accept="audio/*,.webm,.ogg,.m4a" style="max-width:150px;font-size:11px">
+    </div>
+    <ul id="recList"></ul>
+    <div class="hint">「▶」で録音を再生しながら、針とグラフでズレを確認できます。録音全体の音程カーブも表示され、クリックした位置から再生できます。再生中は入力の解析とログの記録を止めます。</div>
+    <div class="hint">録音はこのページを閉じると消えます。残したい録音は「保存」してください。保存したファイルを読み込むと、ログの各音と再び対応づけられます(ファイル名は変えないでください)。</div>
+
+    <h2>判定</h2>
+    <div class="row"><label for="a4">基準ピッチ A4 (Hz)</label><input id="a4" type="number" min="415" max="466" step="0.5"></div>
+    <div class="row"><label for="thr">閾値 (±セント)</label><input id="thr" type="number" min="1" max="49" step="1"></div>
+    <div class="row"><label for="beepOn">エラー音</label>
+      <select id="beepOn"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="row"><label for="beepMode">鳴らし方</label>
+      <select id="beepMode">
+        <option value="once">1音につき1回</option>
+        <option value="cont">ずれている間くり返す</option>
+      </select></div>
+    <div class="hint">高い音=シャープ、低い音=フラットで鳴ります。</div>
+    <div class="row"><label for="centsDigits">セントの表示単位</label>
+      <select id="centsDigits">
+        <option value="1">1セント</option>
+        <option value="0.1">0.1セント</option>
+      </select></div>
+    <div class="hint">表示だけを丸めます。判定・集計・CSVは0.1セント単位のまま計算します。</div>
+
+    <h2>正しい音(参照音)</h2>
+    <div class="row"><label for="refOct">鳴らす高さ</label>
+      <select id="refOct">
+        <option value="0">実音のまま</option>
+        <option value="1">1オクターブ上</option>
+        <option value="2">2オクターブ上</option>
+      </select></div>
+    <div class="row"><label for="refVol">音量</label>
+      <select id="refVol">
+        <option value="0.08">小</option>
+        <option value="0.16">中</option>
+        <option value="0.3">大</option>
+      </select></div>
+    <div class="row">
+      <span>ドローン</span>
+      <span>
+        <select id="droneNote"></select>
+        <select id="droneOct"></select>
+        <button id="droneBtn" class="mini">鳴らす</button>
+      </span>
+    </div>
+    <div class="hint">スピーカーで低音が聞こえにくいときは「1オクターブ上」にしてください。ドローンはライン入力(UR22など)で使ってください。マイク入力だとドローン自体を検出してしまいます。</div>
+
+    <h2>検出</h2>
+    <div class="row"><label for="volDb">音量の下限 (dBFS)</label><input id="volDb" type="number" min="-90" max="-10" step="1"></div>
+    <div class="row"><label for="clarity">明瞭度の下限</label><input id="clarity" type="number" min="0.5" max="0.99" step="0.01"></div>
+    <div class="hint">反応しにくいときは音量の下限を下げてください。誤検出が多いときは明瞭度の下限を上げてください。</div>
+    <div class="row"><label for="hideSlide">グラフでスライド中を隠す</label>
+      <select id="hideSlide"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="hint">オンにすると、スライドで通過している途中の音程をグラフに描きません。着地した後の補正やビブラートは表示します。ログの記録には影響しません。</div>
+  </aside>
+
+  <section class="panel full">
+    <div class="toolbar">
+      <label class="legend" for="scope">集計の範囲</label>
+      <select id="scope">
+        <option value="session">このセッション</option>
+        <option value="30d">直近30日</option>
+        <option value="all">全期間</option>
+      </select>
+      <label class="legend" for="groupBy">集計の単位</label>
+      <select id="groupBy">
+        <option value="note">実音ごと</option>
+        <option value="deg">度数ごと(課題モード)</option>
+      </select>
+      <label class="legend" for="sortBy">並び順</label>
+      <select id="sortBy">
+        <option value="pitch">音の高さ・度数</option>
+        <option value="over">閾値超え率</option>
+        <option value="mean">平均のズレの大きさ</option>
+        <option value="count">回数</option>
+      </select>
+      <span class="legend" id="logCount"></span>
+    </div>
+    <div class="toolbar">
+      <button id="csvLog">ログをCSV保存</button>
+      <button id="csvSum">集計をCSV保存</button>
+      <button id="csvSessions">期間別集計をCSV保存</button>
+      <button id="clearLog">すべての記録を消去</button>
+    </div>
+    <div class="tables">
+      <div>
+        <h2 id="sumTitle">実音ごとの集計</h2>
+        <div class="scroll"><table id="sumTable">
+          <thead><tr><th id="sumKey">実音</th><th>回数</th><th>平均</th><th>ばらつき</th><th>着地</th><th>補正</th><th>超え率</th><th>正解</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+      <div>
+        <h2>音ごとのログ(新しい順)</h2>
+        <div class="scroll"><table id="logTable">
+          <thead><tr><th>時刻</th><th>実音</th><th>度数</th><th>ズレ</th><th>着地</th><th>補正</th><th>聴く</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="hint">
+      記録はページを開いた日時ごとのセッションとして保存します。直近30日は音ごと(セッションごとに集計可能)に残し、30日を過ぎた分は月ごとの集計に、12か月を過ぎた月は年ごとの集計にまとめます。
+      「ズレ」は各音の安定した部分(弾き始めから120ms以降)の中央値です。
+      「着地」は弾き始めから40〜120msの音程で、指が最初に着いた位置のズレを表します。
+      「補正」は弾き始めから閾値内に収まるまでの時間です。閾値内に収まらなかった音は「未達」と表示します。
+      「録音」はその音を録音から再生、「正解」は正しい高さの参照音、「比較」は録音の直後に参照音を続けて鳴らします。
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- 定数 ---------- */
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const DEG_NAMES = ['1','b2','2','b3','3','4','#4','5','b6','6','b7','7'];
+const SCALES = {
+  major:[0,2,4,5,7,9,11], minor:[0,2,3,5,7,8,10], majpent:[0,2,4,7,9], minpent:[0,3,5,7,10],
+  ryukyu:[0,4,5,7,11], triad:[0,4,7], dom7:[0,4,7,10], chrom:[0,1,2,3,4,5,6,7,8,9,10,11]
+};
+const MIN_F = 28, MAX_F = 2000;     // 検出範囲 (Hz)
+const PEAK_K = 0.9;                 // MPM のピーク選択係数
+const SMOOTH_MS = 350;              // 表示用の中央値の時間幅
+const GRAPH_MS = 10000;             // グラフの表示時間
+const LAND_FROM = 40, LAND_TO = 120;// 着地を測る時間帯(弾き始めからのms)
+const SETTLE_MS = 120;              // これ以降を「安定した部分」とする
+const START_MS = 50;                // 音の開始と判断する継続時間
+const CHANGE_MS = 60;               // 別の音に変わったと判断する継続時間
+const END_MS = 90;                  // 音の終了と判断する無音時間
+const ONSET_DB = 9;                 // 同じ音の弾き直しと判断する音量の跳ね上がり
+const MIN_SAMPLES = 5, MIN_STABLE_MS = 80; // ログに残す最低条件
+const BEEP_MUTE_MS = 140;           // エラー音の間は解析を止める
+const PRE_ROLL = 0.25, POST_ROLL = 0.3; // 録音再生の前後の余白(秒)
+const REF_SEC = 1.6;                // 参照音の長さ(秒)
+const REC_IDLE_MS = 2000;           // 無音がこれだけ続いたら録音を一時停止
+const REC_WAKE_DB = 6;              // 音量の下限よりこれだけ下から録音を再開
+const WIN_CENTER_MS = 43;           // 解析窓(4096サンプル)の中央までの遅れ
+const ANALYZE_HOP_SEC = 0.02;       // 読み込んだ録音を後から解析するときの間隔
+
+/* ---------- 設定の保存 ---------- */
+const DEFAULTS = {a4:440, thr:10, beepOn:true, beepMode:'once', volDb:-58, clarity:0.85, channel:'mix',
+                  deviceId:'', sortBy:'pitch', groupBy:'note', refOct:'0', refVol:'0.16', droneNote:'4', droneOct:'1',
+                  recKbps:'64', recAuto:'1', rcZoom:'30', hideSlide:'1', centsDigits:'1', scope:'session',
+                  taskType:'scale', taskRoot:'4', taskRootOct:'1', taskScale:'major', taskLo:'28', taskHi:'40',
+                  taskOrder:'updown', taskSeq:''};
+function loadJSON(key, fallback){
+  try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }catch(e){ return fallback; }
+}
+function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+const S = Object.assign({}, DEFAULTS, loadJSON('fltSettings', {}));
+let LOG = [];   // ログの表に表示する音(このセッション+読み込んだ録音の分)
+const saveSettings = () => saveJSON('fltSettings', S);
+
+/* ---------- 要素 ---------- */
+const $ = id => document.getElementById(id);
+const el = {
+  start:$('startBtn'), status:$('status'), note:$('note'), cents:$('cents'), freq:$('freq'), mode:$('mode'),
+  meter:$('meter'), graph:$('graph'), device:$('device'), channel:$('channel'),
+  a4:$('a4'), thr:$('thr'), beepOn:$('beepOn'), beepMode:$('beepMode'), volDb:$('volDb'), clarity:$('clarity'),
+  sortBy:$('sortBy'), groupBy:$('groupBy'), sumTitle:$('sumTitle'), sumKey:$('sumKey'),
+  sumBody:document.querySelector('#sumTable tbody'), logBody:document.querySelector('#logTable tbody'),
+  logCount:$('logCount'), recBtn:$('recBtn'), recTime:$('recTime'), recList:$('recList'), recLoad:$('recLoad'),
+  recKbps:$('recKbps'), recAuto:$('recAuto'),
+  refOct:$('refOct'), refVol:$('refVol'), droneNote:$('droneNote'), droneOct:$('droneOct'), droneBtn:$('droneBtn'),
+  taskType:$('taskType'), taskRoot:$('taskRoot'), taskRootOct:$('taskRootOct'), taskScale:$('taskScale'),
+  taskLo:$('taskLo'), taskHi:$('taskHi'), taskOrder:$('taskOrder'), taskSeq:$('taskSeq'), taskBtn:$('taskBtn'),
+  scaleOpts:$('scaleOpts'), taskView:$('taskView'), taskTarget:$('taskTarget'), taskDeg:$('taskDeg'),
+  taskNext:$('taskNext'), taskInfo:$('taskInfo'), taskResult:$('taskResult')
+};
+
+function bindSettings(){
+  const noteOpts = NOTE_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  const octOpts = [0,1,2,3,4].map(o => `<option value="${o}">${o}</option>`).join('');
+  el.droneNote.innerHTML = noteOpts; el.droneOct.innerHTML = octOpts;
+  el.taskRoot.innerHTML = noteOpts; el.taskRootOct.innerHTML = octOpts;
+  let rangeOpts = '';
+  for (let m = 23; m <= 79; m++) rangeOpts += `<option value="${m}">${noteName(m)}</option>`;
+  el.taskLo.innerHTML = rangeOpts; el.taskHi.innerHTML = rangeOpts;
+
+  el.a4.value = S.a4; el.thr.value = S.thr; el.beepOn.value = S.beepOn ? '1':'0';
+  el.beepMode.value = S.beepMode; el.volDb.value = S.volDb; el.clarity.value = S.clarity;
+  el.channel.value = S.channel; el.sortBy.value = S.sortBy; el.groupBy.value = S.groupBy;
+  el.refOct.value = S.refOct; el.refVol.value = S.refVol;
+  el.droneNote.value = S.droneNote; el.droneOct.value = S.droneOct;
+  el.recKbps.value = S.recKbps; el.recAuto.value = S.recAuto;
+  $('scope').value = S.scope;
+  $('scope').addEventListener('change', () => { S.scope = $('scope').value; saveSettings(); renderTables(); });
+  $('centsDigits').value = S.centsDigits;
+  $('centsDigits').addEventListener('change', () => { S.centsDigits = $('centsDigits').value; saveSettings(); renderTables(); renderTask(); });
+  $('hideSlide').value = S.hideSlide;
+  $('hideSlide').addEventListener('change', () => { S.hideSlide = $('hideSlide').value; saveSettings(); });
+  el.taskType.value = S.taskType; el.taskRoot.value = S.taskRoot; el.taskRootOct.value = S.taskRootOct;
+  el.taskScale.value = S.taskScale; el.taskLo.value = S.taskLo; el.taskHi.value = S.taskHi;
+  el.taskOrder.value = S.taskOrder; el.taskSeq.value = S.taskSeq;
+  showTaskType();
+
+  const num = (input, key, min, max) => input.addEventListener('change', () => {
+    let v = parseFloat(input.value);
+    if (isNaN(v)) v = DEFAULTS[key];
+    v = Math.min(max, Math.max(min, v));
+    S[key] = v; input.value = v; saveSettings(); renderTables();
+    if (key === 'a4') updateDrone();
+  });
+  num(el.a4,'a4',415,466); num(el.thr,'thr',1,49); num(el.volDb,'volDb',-90,-10); num(el.clarity,'clarity',0.5,0.99);
+  const sel = (input, key, after) => input.addEventListener('change', () => { S[key] = input.value; saveSettings(); if (after) after(); });
+  el.beepOn.addEventListener('change', () => { S.beepOn = el.beepOn.value === '1'; saveSettings(); });
+  sel(el.beepMode, 'beepMode');
+  sel(el.sortBy, 'sortBy', renderTables);
+  sel(el.groupBy, 'groupBy', renderTables);
+  sel(el.channel, 'channel', () => { if (running) restart(); });
+  sel(el.device, 'deviceId', () => { if (running) restart(); });
+  sel(el.recKbps, 'recKbps');
+  sel(el.recAuto, 'recAuto', () => { if (S.recAuto !== '1' && recInfo && recInfo.paused) recWake(performance.now()); });
+  sel(el.refOct, 'refOct', updateDrone);
+  sel(el.refVol, 'refVol', updateDrone);
+  sel(el.droneNote, 'droneNote', updateDrone);
+  sel(el.droneOct, 'droneOct', updateDrone);
+  sel(el.taskType, 'taskType', showTaskType);
+  for (const k of ['taskRoot','taskRootOct','taskScale','taskLo','taskHi','taskOrder']) sel(el[k], k);
+  el.taskSeq.addEventListener('change', () => { S.taskSeq = el.taskSeq.value; saveSettings(); });
+}
+
+/* ---------- 音声の土台 ---------- */
+let ctx = null;
+function ensureCtx(){
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+/* ---------- 音声入力 ---------- */
+let stream = null, srcNode = null, splitter = null, tap = null, analyser = null, recDest = null;
+let running = false, wakeLock = null;
+let N = 4096, sr = 48000, M = 8192;
+let xbuf, xr, re, im, prefix, nsdf;
+
+async function start(){
+  try{
+    ensureCtx();
+    await ctx.resume();
+    const audio = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}};
+    if (S.deviceId) audio.deviceId = {exact:S.deviceId};
+    stream = await navigator.mediaDevices.getUserMedia({audio});
+    srcNode = ctx.createMediaStreamSource(stream);
+    tap = ctx.createGain();
+    if (S.channel === 'mix'){
+      srcNode.connect(tap);
+    } else {
+      splitter = ctx.createChannelSplitter(2);
+      srcNode.connect(splitter);
+      splitter.connect(tap, S.channel === 'L' ? 0 : 1);
+    }
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0;
+    tap.connect(analyser);
+    recDest = ctx.createMediaStreamDestination();
+    tap.connect(recDest);
+    allocBuffers();
+    running = true;
+    el.start.textContent = '停止';
+    el.recBtn.disabled = !window.MediaRecorder;
+    const track = stream.getAudioTracks()[0];
+    const ch = track && track.getSettings ? (track.getSettings().channelCount || '?') : '?';
+    el.status.textContent = `入力中: ${track ? track.label : ''} / ${sr}Hz / ${ch}ch`;
+    await listDevices();
+    try{ if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+  }catch(err){
+    el.status.textContent = 'マイクを開けませんでした: ' + err.message;
+    stop();
+  }
+}
+
+function stop(){
+  if (recorder && recorder.state !== 'inactive') stopRec();
+  running = false;
+  if (cur) { finalize(cur); cur = null; }
+  cand = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  for (const n of [srcNode, splitter, tap]) { try{ if (n) n.disconnect(); }catch(e){} }
+  stream = null; srcNode = null; splitter = null; tap = null; analyser = null; recDest = null;
+  try{ if (wakeLock) wakeLock.release(); }catch(e){}
+  wakeLock = null;
+  el.start.textContent = '開始';
+  el.recBtn.disabled = true;
+  if (!el.status.textContent.startsWith('マイクを開けません')) el.status.textContent = '停止中';
+}
+async function restart(){ stop(); await start(); }
+
+async function listDevices(){
+  try{
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    el.device.innerHTML = '<option value="">既定</option>' +
+      devs.map(d => `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || 'マイク')}</option>`).join('');
+    el.device.value = devs.some(d => d.deviceId === S.deviceId) ? S.deviceId : '';
+  }catch(e){}
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- FFT(基数2) ---------- */
+// ビット反転の並びと回転因子は最初に一度だけ計算しておく
+let fftN = 0, fftRev = null, fftCos = null, fftSin = null;
+function fftPrepare(n){
+  if (fftN === n) return;
+  fftN = n;
+  fftRev = new Uint32Array(n);
+  for (let a = 0, j = 0; a < n; a++){
+    fftRev[a] = j;
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+  }
+  fftCos = new Float64Array(n / 2); fftSin = new Float64Array(n / 2);
+  for (let k = 0; k < n / 2; k++){ fftCos[k] = Math.cos(-2 * Math.PI * k / n); fftSin[k] = Math.sin(-2 * Math.PI * k / n); }
+}
+function fft(r, i){
+  const n = r.length;
+  fftPrepare(n);
+  for (let a = 0; a < n; a++){
+    const j = fftRev[a];
+    if (a < j){ let t = r[a]; r[a] = r[j]; r[j] = t; t = i[a]; i[a] = i[j]; i[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1){
+    const half = len >> 1, step = n / len;
+    for (let s = 0; s < n; s += len){
+      for (let k = 0; k < half; k++){
+        const cr = fftCos[k * step], ci = fftSin[k * step];
+        const a = s + k, b = a + half;
+        const xr2 = r[b] * cr - i[b] * ci, xi2 = r[b] * ci + i[b] * cr;
+        r[b] = r[a] - xr2; i[b] = i[a] - xi2;
+        r[a] += xr2; i[a] += xi2;
+      }
+    }
+  }
+}
+
+/* ---------- 音程検出(MPM / NSDF) ---------- */
+function allocBuffers(){
+  sr = ctx.sampleRate; N = 4096; M = 2 * N;
+  if (xbuf && xbuf.length === N) return;
+  xbuf = new Float32Array(N); xr = new Float64Array(N);
+  re = new Float64Array(M); im = new Float64Array(M);
+  prefix = new Float64Array(N + 1); nsdf = new Float64Array(N);
+}
+
+function detect(an){
+  an.getFloatTimeDomainData(xbuf);
+  return detectCore();
+}
+
+// xbuf に入っている N サンプルから基本周波数を求める
+function detectCore(){
+  let mean = 0;
+  for (let k = 0; k < N; k++) mean += xbuf[k];
+  mean /= N;
+  let sumSq = 0;
+  for (let k = 0; k < N; k++){ const v = xbuf[k] - mean; xr[k] = v; sumSq += v * v; }
+  const db = 20 * Math.log10(Math.sqrt(sumSq / N) + 1e-12);
+  if (db < S.volDb) return {db, valid:false};
+
+  // 自己相関を FFT で計算
+  re.fill(0); im.fill(0);
+  for (let k = 0; k < N; k++) re[k] = xr[k];
+  fft(re, im);
+  for (let k = 0; k < M; k++){ re[k] = re[k] * re[k] + im[k] * im[k]; im[k] = 0; }
+  fft(re, im); // 実偶関数なので順変換で逆変換の代わりになる(M倍)
+
+  prefix[0] = 0;
+  for (let k = 0; k < N; k++) prefix[k + 1] = prefix[k] + xr[k] * xr[k];
+  const maxLag = Math.min(Math.floor(sr / MIN_F), N - 2);
+  const minLag = Math.max(2, Math.floor(sr / MAX_F));
+  for (let t = 0; t <= maxLag + 1; t++){
+    const m = prefix[N - t] + prefix[N] - prefix[t];
+    nsdf[t] = m > 0 ? 2 * (re[t] / M) / m : 0;
+  }
+
+  // 正の区間ごとの最大値(キーマキシマ)を集める
+  const peaks = [];
+  let t = 1;
+  while (t <= maxLag && nsdf[t] > 0) t++;
+  let inPos = false, best = -1, bestVal = -Infinity;
+  for (; t <= maxLag; t++){
+    const v = nsdf[t];
+    if (v > 0){
+      if (!inPos){ inPos = true; best = t; bestVal = v; }
+      else if (v > bestVal){ best = t; bestVal = v; }
+    } else if (inPos){
+      inPos = false; if (best >= minLag) peaks.push(best);
+    }
+  }
+  if (inPos && best >= minLag) peaks.push(best);
+  if (!peaks.length) return {db, valid:false};
+
+  let maxV = 0;
+  for (const p of peaks) if (nsdf[p] > maxV) maxV = nsdf[p];
+  const thrV = PEAK_K * maxV;
+  let pick = peaks[0];
+  for (const p of peaks){ if (nsdf[p] >= thrV){ pick = p; break; } }
+
+  // 放物線補間
+  const a = nsdf[pick - 1], b = nsdf[pick], c = nsdf[pick + 1];
+  const den = a - 2 * b + c;
+  let shift = 0;
+  if (Math.abs(den) > 1e-12) shift = 0.5 * (a - c) / den;
+  if (shift > 1 || shift < -1) shift = 0;
+  const tau = pick + shift;
+  const clarity = b - 0.25 * (a - c) * shift;
+  const freq = sr / tau;
+  const valid = clarity >= S.clarity && freq >= MIN_F && freq <= MAX_F;
+  return {db, valid, freq, clarity};
+}
+
+/* ---------- 音名 ---------- */
+function midiFloat(f){ return 69 + 12 * Math.log2(f / S.a4); }
+function midiToFreq(m){ return S.a4 * Math.pow(2, (m - 69) / 12); }
+function noteName(midi){ return NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1); }
+function degName(midi, root){ return DEG_NAMES[(((midi - root) % 12) + 12) % 12]; }
+function parseNote(tok){
+  const m = tok.trim().match(/^([A-Ga-g])([#♯b♭]?)(-?\d)$/);
+  if (!m) return null;
+  const base = {C:0, D:2, E:4, F:5, G:7, A:9, B:11}[m[1].toUpperCase()];
+  const acc = (m[2] === '#' || m[2] === '♯') ? 1 : (m[2] === 'b' || m[2] === '♭') ? -1 : 0;
+  return 12 * (parseInt(m[3], 10) + 1) + base + acc;
+}
+function median(arr){
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((x, y) => x - y), h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+}
+// 表示の細かさ(1セント単位 / 0.1セント単位)に合わせて丸めてから符号を付ける
+function fmtC(c){
+  const d = S.centsDigits === '0.1' ? 1 : 0;
+  const v = Number(c.toFixed(d));
+  return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d);
+}
+function cls(c){ return Math.abs(c) <= S.thr ? 'ok' : (c > 0 ? 'sharp' : 'flat'); }
+const r1 = v => Math.round(v * 10) / 10;
+
+/* ---------- エラー音 ---------- */
+let muteUntil = 0;      // この時刻まで解析しない(エラー音・再生中)
+function beep(sign){
+  if (!ctx) return;
+  const t0 = ctx.currentTime;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = sign > 0 ? 1320 : 520;
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.18, t0 + 0.005);
+  g.gain.linearRampToValueAtTime(0, t0 + 0.08);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t0); osc.stop(t0 + 0.09);
+  muteUntil = Math.max(muteUntil, performance.now() + BEEP_MUTE_MS);
+}
+
+/* ---------- 参照音(正しい音) ---------- */
+let bassWave = null;
+let activeSources = [];
+function getWave(){
+  if (!bassWave){
+    // 弦楽器らしい倍音を持つ波形(第1〜第8倍音)
+    const amps = [0, 1, 0.7, 0.45, 0.3, 0.2, 0.12, 0.08, 0.05];
+    const real = new Float32Array(amps.length), imag = new Float32Array(amps);
+    bassWave = ctx.createPeriodicWave(real, imag);
+  }
+  return bassWave;
+}
+function refMidi(midi){ return midi + 12 * parseInt(S.refOct, 10); }
+
+function playRef(midi, when, dur){
+  ensureCtx();
+  const t0 = when || ctx.currentTime;
+  const d = dur || REF_SEC;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.setPeriodicWave(getWave());
+  osc.frequency.value = midiToFreq(refMidi(midi));
+  const vol = parseFloat(S.refVol);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+  g.gain.setValueAtTime(vol, t0 + d - 0.2);
+  g.gain.linearRampToValueAtTime(0, t0 + d);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t0); osc.stop(t0 + d + 0.02);
+  const endMs = performance.now() + (t0 - ctx.currentTime + d) * 1000 + 120;
+  muteUntil = Math.max(muteUntil, endMs);
+  activeSources.push(osc);
+}
+
+let drone = null;
+function updateDrone(){
+  if (!drone) return;
+  const midi = 12 * (parseInt(S.droneOct, 10) + 1) + parseInt(S.droneNote, 10);
+  drone.osc.frequency.setTargetAtTime(midiToFreq(refMidi(midi)), ctx.currentTime, 0.02);
+  drone.g.gain.setTargetAtTime(parseFloat(S.refVol) * 0.7, ctx.currentTime, 0.05);
+}
+function toggleDrone(){
+  ensureCtx();
+  if (drone){
+    const d = drone; drone = null;
+    d.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    d.osc.stop(ctx.currentTime + 0.3);
+    el.droneBtn.textContent = '鳴らす';
+    return;
+  }
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.setPeriodicWave(getWave());
+  g.gain.value = 0;
+  osc.connect(g).connect(ctx.destination);
+  osc.start();
+  drone = {osc, g};
+  updateDrone();
+  el.droneBtn.textContent = '止める';
+}
+
+/* ---------- 録音 ---------- */
+let recorder = null, recChunks = [], recInfo = null;
+const RECS = new Map();      // id -> {blob, url, ext, saved, durSec}
+const DECODED = new Map();   // id -> AudioBuffer
+
+function pickMime(){
+  const list = [['audio/webm;codecs=opus','webm'], ['audio/webm','webm'], ['audio/ogg;codecs=opus','ogg'], ['audio/mp4','m4a']];
+  for (const [m, ext] of list){ try{ if (MediaRecorder.isTypeSupported(m)) return {mime:m, ext}; }catch(e){} }
+  return {mime:'', ext:'webm'};
+}
+
+function startRec(){
+  if (!running || !recDest) return;
+  const {mime, ext} = pickMime();
+  recChunks = [];
+  try{
+    const bps = parseInt(S.recKbps, 10) * 1000;
+    recorder = new MediaRecorder(recDest.stream, mime ? {mimeType:mime, audioBitsPerSecond:bps} : {audioBitsPerSecond:bps});
+  }catch(e){ el.status.textContent = '録音を開始できませんでした: ' + e.message; return; }
+  const now = performance.now();
+  // accum: 実際に録音された時間(ms)。segStart: 現在の録音区間の開始時刻
+  const info = {id: Date.now(), startPerf: now, segStart: now, accum: 0, paused: false, lastSound: now, ext,
+                curveT: [], curveM: []};
+  const rec = recorder;
+  rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    const blob = new Blob(recChunks, {type: rec.mimeType || mime || 'audio/webm'});
+    RECS.set(info.id, {blob, url:URL.createObjectURL(blob), ext:info.ext, saved:false, durSec:info.accum / 1000,
+                       curve:{t:Float32Array.from(info.curveT), m:Float32Array.from(info.curveM)}});
+    recChunks = [];
+    renderRecs(); renderTables();
+  };
+  rec.onstart = () => { const t = performance.now(); info.startPerf = t; info.segStart = t; info.lastSound = t; };
+  recInfo = info;
+  rec.start(1000);
+  el.recKbps.disabled = true;
+  el.recBtn.textContent = '■ 録音停止';
+  el.recBtn.classList.add('rec-on');
+}
+
+function stopRec(){
+  if (!recorder || !recInfo) return;
+  if (cur){ finalize(cur); cur = null; }
+  if (!recInfo.paused) recInfo.accum += performance.now() - recInfo.segStart;
+  try{ recorder.stop(); }catch(e){}
+  recInfo = null;
+  el.recKbps.disabled = false;
+  el.recBtn.textContent = '● 録音開始';
+  el.recBtn.classList.remove('rec-on');
+  el.recTime.textContent = '';
+}
+
+// 録音開始からの実時間を、録音ファイル内の位置(ms)に換算する
+function recTimeAt(t){
+  if (!recInfo) return 0;
+  if (recInfo.paused) return recInfo.accum;
+  return recInfo.accum + Math.max(0, t - recInfo.segStart);
+}
+function recWake(now){
+  if (!recInfo || !recInfo.paused) return;
+  try{ recorder.resume(); }catch(e){}
+  recInfo.paused = false; recInfo.segStart = now; recInfo.lastSound = now;
+}
+function recAutoPause(now, db, hearing){
+  if (!recInfo || !recorder) return;
+  const sound = hearing && db > S.volDb - REC_WAKE_DB;
+  if (sound){
+    recInfo.lastSound = now;
+    if (recInfo.paused) recWake(now);
+  } else if (S.recAuto === '1' && !recInfo.paused && now - recInfo.lastSound > REC_IDLE_MS && recorder.state === 'recording'){
+    try{ recorder.pause(); }catch(e){ return; }
+    recInfo.accum += now - recInfo.segStart;
+    recInfo.paused = true;
+  }
+}
+
+function recFileName(id, ext){ return `fretless_rec_${id}.${ext}`; }
+function fmtDate(ts){
+  const d = new Date(ts), p = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function fmtDur(sec){ const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return `${m}分${String(s).padStart(2, '0')}秒`; }
+function fmtClock(sec){ const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+
+function renderRecs(){
+  const ids = [...RECS.keys()].sort((a, b) => b - a);
+  el.recList.innerHTML = ids.map(id => {
+    const r = RECS.get(id);
+    const n = LOG.filter(e => e.rec === id).length;
+    return `<li><span>${fmtDate(id)}${r.durSec ? '(' + fmtDur(r.durSec) + ')' : ''} ・${n}音</span>` +
+           `<span class="btns"><button class="mini" data-play="${id}">▶</button>` +
+           `<button class="mini" data-save="${id}">${r.saved ? '保存済み' : '保存'}</button></span></li>`;
+  }).join('');
+}
+
+el.recList.addEventListener('click', e => {
+  const pbtn = e.target.closest('button[data-play]');
+  if (pbtn){ pbOpen(Number(pbtn.dataset.play)); return; }
+  const b = e.target.closest('button[data-save]');
+  if (!b) return;
+  const id = Number(b.dataset.save), r = RECS.get(id);
+  if (!r) return;
+  const a = document.createElement('a');
+  a.href = r.url; a.download = recFileName(id, r.ext);
+  document.body.appendChild(a); a.click(); a.remove();
+  r.saved = true; renderRecs();
+});
+
+el.recLoad.addEventListener('change', async () => {
+  const f = el.recLoad.files && el.recLoad.files[0];
+  if (!f) return;
+  const m = f.name.match(/fretless_rec_(\d+)/);
+  if (!m){ el.status.textContent = 'ファイル名から録音IDを読み取れませんでした(fretless_rec_数字 の形式が必要です)'; el.recLoad.value = ''; return; }
+  const id = Number(m[1]);
+  const ext = (f.name.split('.').pop() || 'webm');
+  const old = RECS.get(id);
+  if (old) URL.revokeObjectURL(old.url);
+  RECS.set(id, {blob:f, url:URL.createObjectURL(f), ext, saved:true, durSec:0, curve:null});
+  DECODED.delete(id);
+  let n = 0;
+  try{ n = await loadNotesForRec(id); }catch(e){ n = LOG.filter(x => x.rec === id).length; }
+  el.status.textContent = n ? `録音を読み込みました(ログの${n}音と対応)` : '録音を読み込みましたが、対応するログがありません';
+  el.recLoad.value = '';
+  renderRecs(); renderTables();
+});
+
+async function getDecoded(id){
+  if (DECODED.has(id)) return DECODED.get(id);
+  const r = RECS.get(id);
+  if (!r) return null;
+  ensureCtx();
+  const buf = await ctx.decodeAudioData(await r.blob.arrayBuffer());
+  DECODED.set(id, buf);
+  if (!r.durSec){ r.durSec = buf.duration; renderRecs(); }
+  return buf;
+}
+
+function stopPlayback(){
+  for (const s of activeSources){ try{ s.stop(); }catch(e){} }
+  activeSources = [];
+}
+
+async function playSnippet(entry, thenRef){
+  stopPlayback();
+  let buf;
+  try{ buf = await getDecoded(entry.rec); }
+  catch(e){ el.status.textContent = '録音を読み込めませんでした: ' + e.message; return; }
+  if (!buf) return;
+  const off = Math.max(0, entry.off - PRE_ROLL);
+  const dur = Math.min(buf.duration - off, entry.dur / 1000 + PRE_ROLL + POST_ROLL);
+  if (dur <= 0) return;
+  if (pb && pb.playing) pbPause();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.connect(getPbAnalyser());
+  const t0 = ctx.currentTime + 0.02;
+  src.start(t0, off, dur);
+  activeSources.push(src);
+  snippetUntil = performance.now() + (dur + 0.05) * 1000;
+  muteUntil = Math.max(muteUntil, performance.now() + (dur + 0.15) * 1000);
+  if (thenRef) playRef(entry.midi, t0 + dur + 0.25, REF_SEC);
+}
+
+/* ---------- 録音を再生しながら解析 ---------- */
+let pbAn = null, pb = null, snippetUntil = 0, pbDragging = false, pbWasInvalid = false;
+const pbEl = {bar:$('pbBar'), label:$('pbLabel'), toggle:$('pbToggle'), seek:$('pbSeek'), time:$('pbTime')};
+
+function getPbAnalyser(){
+  ensureCtx();
+  allocBuffers();
+  if (!pbAn){ pbAn = ctx.createAnalyser(); pbAn.fftSize = 4096; pbAn.smoothingTimeConstant = 0; }
+  return pbAn;
+}
+
+async function pbOpen(id){
+  stopPlayback();
+  let buf;
+  try{ buf = await getDecoded(id); }
+  catch(e){ el.status.textContent = '録音を読み込めませんでした: ' + e.message; return; }
+  if (!buf) return;
+  pbStopSource();
+  if (cur){ finalize(cur); cur = null; }
+  cand = null;
+  pb = {id, buf, src:null, t0:0, offset:0, playing:false};
+  graphPts.length = 0; recent.length = 0;
+  pbEl.label.textContent = '再生: ' + fmtDate(id);
+  pbEl.bar.hidden = false;
+  pbStartAt(0);
+  const r = RECS.get(id);
+  if (r && !r.curve && !r.analyzing) analyzeRecording(id, buf);
+}
+
+/* ---------- 録音全体の音程カーブ ---------- */
+const rcEl = $('recCurve'), rcZoom = $('rcZoom');
+rcZoom.value = S.rcZoom;
+rcZoom.addEventListener('change', () => { S.rcZoom = rcZoom.value; saveSettings(); });
+
+// 保存したファイルを読み込んだ場合など、カーブがない録音を後から解析する
+async function analyzeRecording(id, buf){
+  const r = RECS.get(id);
+  if (!r) return;
+  allocBuffers();
+  r.analyzing = 0;
+  const ch0 = buf.getChannelData(0), ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+  const hop = Math.max(1, Math.round(sr * ANALYZE_HOP_SEC));
+  const total = Math.max(0, Math.floor((ch0.length - N) / hop) + 1);
+  const T = new Float32Array(total), Mv = new Float32Array(total);
+  let i = 0;
+  await new Promise(resolve => {
+    const step = () => {
+      const until = performance.now() + 12;   // 1回あたり約12msずつ進めて画面を止めない
+      while (i < total && performance.now() < until){
+        const p = i * hop;
+        if (ch1) for (let k = 0; k < N; k++) xbuf[k] = (ch0[p + k] + ch1[p + k]) * 0.5;
+        else xbuf.set(ch0.subarray(p, p + N));
+        const d = detectCore();
+        T[i] = (p + N / 2) / sr;
+        Mv[i] = d.valid ? midiFloat(d.freq) : NaN;
+        i++;
+      }
+      r.analyzing = total ? i / total : 1;
+      if (i < total && RECS.get(id) === r) setTimeout(step, 0); else resolve();
+    };
+    step();
+  });
+  if (RECS.get(id) !== r) return;
+  r.curve = {t:T, m:Mv};
+  delete r.analyzing;
+}
+
+function rcView(){
+  const dur = pb.buf.duration, pos = pbPos();
+  if (S.rcZoom === 'all') return [0, dur];
+  const span = Math.min(dur, parseFloat(S.rcZoom));
+  const t0 = Math.max(0, Math.min(dur - span, pos - span * 0.3));
+  return [t0, t0 + span];
+}
+
+// 「全体」表示は再生位置の線以外は動かないので、一度描いた画像を使い回す
+const rcCache = document.createElement('canvas');
+let rcCacheKey = '';
+function drawRecCurve(){
+  if (!pb) return;
+  const {g, w, h} = fitCanvas(rcEl);
+  const r = RECS.get(pb.id);
+  const padL = 34, padR = 8, padT = 18, padB = 16;
+  const [t0, t1] = rcView();
+  const X = t => padL + (t - t0) / (t1 - t0) * (w - padL - padR);
+  const Y = v => padT + (50 - v) / 100 * (h - padT - padB);
+  const cacheable = S.rcZoom === 'all' && r && r.curve;
+  const key = cacheable ? [pb.id, rcEl.width, rcEl.height, S.thr, S.a4, S.hideSlide, r.curve.t.length, LOG.length].join('|') : '';
+  if (cacheable && key === rcCacheKey){
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, rcEl.width, rcEl.height);
+    g.drawImage(rcCache, 0, 0);
+    const dpr = window.devicePixelRatio || 1;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawRcCursor(g, X, padT, padB, h);
+    return;
+  }
+  g.clearRect(0, 0, w, h);
+  drawRecCurveBody(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB);
+  if (cacheable){
+    rcCache.width = rcEl.width; rcCache.height = rcEl.height;
+    rcCache.getContext('2d').drawImage(rcEl, 0, 0);
+    rcCacheKey = key;
+  }
+  drawRcCursor(g, X, padT, padB, h);
+}
+function drawRcCursor(g, X, padT, padB, h){
+  const px = X(pbPos());
+  g.strokeStyle = '#e6e8ec'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(px, padT - 4); g.lineTo(px, h - padB); g.stroke();
+  g.lineWidth = 1;
+}
+function drawRecCurveBody(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB){
+  g.fillStyle = 'rgba(76,195,138,0.10)';
+  g.fillRect(padL, Y(S.thr), w - padL - padR, Y(-S.thr) - Y(S.thr));
+  g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'right';
+  for (const v of [-50, 0, 50]){
+    g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke();
+    g.fillText(v > 0 ? '+' + v : String(v), padL - 4, Y(v) + 4);
+  }
+  // 時間の目盛り
+  const span = t1 - t0, stepT = span > 300 ? 60 : span > 60 ? 10 : span > 20 ? 5 : 1;
+  g.textAlign = 'center';
+  for (let t = Math.ceil(t0 / stepT) * stepT; t <= t1; t += stepT) g.fillText(fmtClock(t), X(t), h - 3);
+  g.setLineDash([4, 4]); g.strokeStyle = '#d9a441';
+  for (const v of [S.thr, -S.thr]){ g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke(); }
+  g.setLineDash([]);
+
+  if (r && r.curve){
+    const {t, m} = r.curve;
+    let lo = 0, hi = t.length;
+    while (lo < hi){ const mid = (lo + hi) >> 1; if (t[mid] < t0) lo = mid + 1; else hi = mid; }
+    let end = lo;
+    while (end < t.length && t[end] <= t1) end++;
+    const from = Math.max(0, lo - 1), to = Math.min(t.length, end + 1);
+    g.save();
+    g.beginPath(); g.rect(padL, 0, w - padL - padR, h); g.clip();
+    let mask = null;
+    if (S.hideSlide === '1'){
+      if (!r.curve.mask) r.curve.mask = computeShowMask(t.length, k => t[k] * 1000, k => m[k], 80);
+      mask = r.curve.mask;
+    }
+    drawPitchLines(g, to, k => t[k], k => (m[k] - Math.round(m[k])) * 100, k => Math.round(m[k]), X, Y, 0.08, from, mask);
+    g.restore();
+    // ログの音名を上に表示(混みすぎるときは省略)
+    const notes = LOG.filter(e => e.rec === pb.id && e.off >= t0 && e.off <= t1);
+    if (notes.length <= (w - padL) / 28){
+      g.textAlign = 'left'; g.font = '11px system-ui';
+      for (const e of notes){
+        g.fillStyle = Math.abs(e.cents) <= S.thr ? '#4cc38a' : (e.cents > 0 ? '#e5534b' : '#4a90e2');
+        g.fillText(e.note, X(e.off), 12);
+      }
+    }
+  } else {
+    g.fillStyle = '#8b919c'; g.textAlign = 'center'; g.font = '13px system-ui';
+    const p = r && r.analyzing !== undefined ? Math.round(r.analyzing * 100) : 0;
+    g.fillText(`録音を解析しています… ${p}%`, w / 2, h / 2);
+  }
+}
+
+rcEl.addEventListener('click', e => {
+  if (!pb) return;
+  const rect = rcEl.getBoundingClientRect();
+  const padL = 34, padR = 8;
+  const [t0, t1] = rcView();
+  const frac = (e.clientX - rect.left - padL) / (rect.width - padL - padR);
+  const t = Math.max(0, Math.min(pb.buf.duration, t0 + frac * (t1 - t0)));
+  if (pb.playing) pbStartAt(t); else { pb.offset = t; pbUpdateUI(); }
+});
+function pbStopSource(){
+  if (pb && pb.src){ pb.src.onended = null; try{ pb.src.stop(); }catch(e){} pb.src = null; }
+}
+function pbStartAt(off){
+  if (!pb) return;
+  pbStopSource();
+  off = Math.max(0, Math.min(pb.buf.duration - 0.01, off));
+  const src = ctx.createBufferSource();
+  src.buffer = pb.buf;
+  src.connect(ctx.destination);
+  src.connect(getPbAnalyser());
+  src.start(0, off);
+  pb.src = src; pb.t0 = ctx.currentTime; pb.offset = off; pb.playing = true;
+  src.onended = () => {
+    if (pb && pb.src === src){ pb.playing = false; pb.offset = pb.buf.duration; pb.src = null; pbUpdateUI(); }
+  };
+  pbUpdateUI();
+}
+function pbPos(){ return pb ? (pb.playing ? Math.min(pb.buf.duration, pb.offset + ctx.currentTime - pb.t0) : pb.offset) : 0; }
+function pbPause(){ if (!pb || !pb.playing) return; const p = pbPos(); pbStopSource(); pb.playing = false; pb.offset = p; pbUpdateUI(); }
+function pbClose(){ pbStopSource(); pb = null; pbEl.bar.hidden = true; graphPts.length = 0; recent.length = 0; highlightRows(); }
+function pbUpdateUI(){
+  if (!pb) return;
+  const p = pbPos(), d = pb.buf.duration;
+  pbEl.toggle.textContent = pb.playing ? '一時停止' : (p >= d - 0.02 ? '最初から' : '再生');
+  if (!pbDragging) pbEl.seek.value = d ? Math.round(p / d * 1000) : 0;
+  pbEl.time.textContent = `${fmtClock(p)} / ${fmtClock(d)}`;
+}
+function highlightRows(){
+  const p = pb ? pbPos() : -1;
+  for (const tr of el.logBody.rows){
+    const on = pb && Number(tr.dataset.rec) === pb.id &&
+               p >= Number(tr.dataset.off) && p <= Number(tr.dataset.off) + Number(tr.dataset.dur) / 1000;
+    tr.classList.toggle('playing', !!on);
+  }
+}
+function processPlayback(now){
+  const r = detect(pbAn);
+  if (r.valid){
+    pbWasInvalid = false;
+    const mf = midiFloat(r.freq), midi = Math.round(mf);
+    recent.push({t:now, mf, f:r.freq});
+    graphPts.push({t:now, c:(mf - midi) * 100, m:midi});
+  } else if (!pbWasInvalid){
+    pbWasInvalid = true; graphPts.push({t:now, c:null});
+  }
+}
+
+pbEl.toggle.addEventListener('click', () => {
+  if (!pb) return;
+  if (pb.playing) pbPause();
+  else pbStartAt(pbPos() >= pb.buf.duration - 0.02 ? 0 : pbPos());
+});
+$('pbBack').addEventListener('click', () => { if (pb){ const p = pbPos() - 5; if (pb.playing) pbStartAt(p); else { pb.offset = Math.max(0, p); pbUpdateUI(); } } });
+$('pbFwd').addEventListener('click', () => { if (pb){ const p = pbPos() + 5; if (pb.playing) pbStartAt(p); else { pb.offset = Math.min(pb.buf.duration, p); pbUpdateUI(); } } });
+$('pbClose').addEventListener('click', pbClose);
+pbEl.seek.addEventListener('input', () => { pbDragging = true; if (pb) pbEl.time.textContent = `${fmtClock(pbEl.seek.value / 1000 * pb.buf.duration)} / ${fmtClock(pb.buf.duration)}`; });
+pbEl.seek.addEventListener('change', () => {
+  pbDragging = false;
+  if (!pb) return;
+  const p = pbEl.seek.value / 1000 * pb.buf.duration;
+  if (pb.playing) pbStartAt(p); else { pb.offset = p; pbUpdateUI(); }
+});
+
+/* ---------- 課題モード ---------- */
+let task = null; // {seq:[midi], i, root, results:[], wrong, label}
+
+function showTaskType(){
+  const isSeq = el.taskType.value === 'seq';
+  el.scaleOpts.style.display = isSeq ? 'none' : '';
+  el.taskSeq.hidden = !isSeq;
+}
+
+function buildTask(){
+  const root = 12 * (parseInt(S.taskRootOct, 10) + 1) + parseInt(S.taskRoot, 10);
+  if (S.taskType === 'seq'){
+    const toks = S.taskSeq.split(/[\s,、]+/).filter(Boolean);
+    const seq = [], bad = [];
+    for (const t of toks){ const m = parseNote(t); if (m === null) bad.push(t); else seq.push(m); }
+    if (bad.length) return {error:`読み取れない音があります: ${bad.slice(0, 5).join(' ')}`};
+    if (!seq.length) return {error:'音列を入力してください(例: G2 C3 E3)'};
+    return {seq, root, label:`音列(${seq.length}音)・ルート${noteName(root)}`};
+  }
+  const lo = Math.min(+S.taskLo, +S.taskHi), hi = Math.max(+S.taskLo, +S.taskHi);
+  const set = SCALES[S.taskScale];
+  const notes = [];
+  for (let m = lo; m <= hi; m++) if (set.includes((((m - root) % 12) + 12) % 12)) notes.push(m);
+  if (!notes.length) return {error:'音域の中にスケールの音がありません'};
+  let seq;
+  if (S.taskOrder === 'up') seq = notes.slice();
+  else if (S.taskOrder === 'down') seq = notes.slice().reverse();
+  else if (S.taskOrder === 'updown') seq = notes.concat(notes.slice(0, -1).reverse());
+  else {
+    seq = [];
+    for (let k = 0; k < 16; k++){
+      let m;
+      do { m = notes[Math.floor(Math.random() * notes.length)]; } while (notes.length > 1 && m === seq[seq.length - 1]);
+      seq.push(m);
+    }
+  }
+  const scaleLabel = el.taskScale.options[el.taskScale.selectedIndex].text;
+  return {seq, root, label:`${NOTE_NAMES[((root % 12) + 12) % 12]} ${scaleLabel}・${noteName(lo)}〜${noteName(hi)}`};
+}
+
+function startTask(){
+  S.taskSeq = el.taskSeq.value; saveSettings();
+  const t = buildTask();
+  if (t.error){ el.taskResult.textContent = t.error; return; }
+  task = {seq:t.seq, i:0, root:t.root, results:[], wrong:0, label:t.label, id:Date.now()};
+  el.taskBtn.textContent = '課題を終了';
+  el.taskView.hidden = false;
+  el.taskResult.textContent = '';
+  renderTask();
+}
+function endTask(done){
+  if (!task) return;
+  const t = task;
+  task = null;
+  el.taskBtn.textContent = '課題を開始';
+  el.taskView.hidden = true;
+  el.taskResult.innerHTML = taskSummary(t, done);
+}
+function taskSummary(t, done){
+  const res = t.results;
+  if (!res.length) return done ? '' : '課題を終了しました。';
+  const ok = res.filter(e => Math.abs(e.cents) <= S.thr).length;
+  const mean = res.reduce((a, e) => a + e.cents, 0) / res.length;
+  const lands = res.filter(e => e.land !== null && e.land !== undefined);
+  const landMean = lands.length ? lands.reduce((a, e) => a + e.land, 0) / lands.length : null;
+  const fixes = res.filter(e => e.fix !== null && e.fix !== undefined);
+  const fixMean = fixes.length ? fixes.reduce((a, e) => a + e.fix, 0) / fixes.length : null;
+  return `<strong>${done ? '完了' : '終了'}:${escapeHtml(t.label)}</strong><br>` +
+    `${res.length}音中 <span class="ok">${ok}音が閾値内</span>(${Math.round(ok / res.length * 100)}%)・` +
+    `平均 <span class="${cls(mean)}">${fmtC(mean)}</span>・` +
+    `着地平均 ${landMean === null ? '—' : `<span class="${cls(landMean)}">${fmtC(landMean)}</span>`}・` +
+    `補正平均 ${fixMean === null ? '—' : Math.round(fixMean) + 'ms'}・違う音 ${t.wrong}回`;
+}
+function renderTask(){
+  if (!task) return;
+  const target = task.seq[task.i];
+  el.taskTarget.textContent = noteName(target);
+  el.taskDeg.textContent = degName(target, task.root) + ' 度';
+  el.taskNext.textContent = task.seq.slice(task.i + 1, task.i + 6).map(noteName).join('  ');
+  const res = task.results;
+  const ok = res.filter(e => Math.abs(e.cents) <= S.thr).length;
+  const last = res[res.length - 1];
+  el.taskInfo.innerHTML = `${escapeHtml(task.label)}<br>${task.i + 1} / ${task.seq.length}・閾値内 ${ok}/${res.length}・違う音 ${task.wrong}` +
+    (last ? `<br>直前: ${last.note} <span class="${cls(last.cents)}">${fmtC(last.cents)}</span>` : '');
+}
+function taskJudge(entry){
+  if (!task) return;
+  const target = task.seq[task.i];
+  entry.task = task.id;
+  entry.target = noteName(target);
+  entry.deg = degName(entry.midi, task.root);
+  if (entry.midi === target){
+    entry.hit = true;
+    task.results.push(entry);
+    task.i++;
+    if (task.i >= task.seq.length){ endTask(true); return; }
+  } else {
+    entry.hit = false;
+    task.wrong++;
+  }
+  renderTask();
+}
+
+el.taskBtn.addEventListener('click', () => { task ? endTask(false) : startTask(); });
+
+/* ---------- 音の区切りとログ ---------- */
+let cur = null, cand = null, invalidSince = null, prevDb = -120, lastDb = -120;
+const recent = [];   // 表示用 {t, mf, f}
+const graphPts = []; // グラフ用 {t, c} / c=null は途切れ
+
+function newNote(midi, t0){
+  return {midi, t0, wall: Date.now() - (performance.now() - t0), samples:[], st:[], early:[], et:[],
+          fix:null, lastValid:t0, beeped:false, lastBeep:0, diffMidi:null, diffSince:0};
+}
+
+function checkBeep(n, now){
+  if (!S.beepOn || n.samples.length < 4) return;
+  const med = median(n.samples.slice(-6));
+  if (Math.abs(med) <= S.thr) return;
+  if (S.beepMode === 'once'){
+    if (!n.beeped){ n.beeped = true; beep(med); }
+  } else if (now - n.lastBeep > 400){
+    n.lastBeep = now; beep(med);
+  }
+}
+
+function finalize(n){
+  if (n.samples.length < MIN_SAMPLES) return;
+  if (n.st[n.st.length - 1] - n.st[0] < MIN_STABLE_MS) return;
+  const med = median(n.samples);
+  let maxAbs = 0, maxSigned = 0;
+  for (const s of n.samples) if (Math.abs(s) > maxAbs){ maxAbs = Math.abs(s); maxSigned = s; }
+  // 着地: 弾き始めから40〜120msの中央値(その時間帯に値がなければ最初の値)
+  const landWin = n.early.filter((_, k) => n.et[k] - n.t0 <= LAND_TO);
+  const land = landWin.length ? median(landWin) : (n.early.length ? n.early[0] : null);
+  const entry = {ts:n.wall, note:noteName(n.midi), midi:n.midi, cents:r1(med), max:r1(maxSigned),
+                 land: land === null ? null : r1(land), fix: n.fix === null ? null : Math.round(n.fix),
+                 dur:Math.round(n.lastValid - n.t0)};
+  if (recInfo && n.t0 >= recInfo.startPerf){
+    entry.rec = recInfo.id;
+    entry.off = Math.round(recTimeAt(n.t0)) / 1000;
+  }
+  taskJudge(entry);
+  LOG.push(entry);
+  storeNote(entry);
+  if (LOG.length > 20000) LOG = LOG.slice(-20000);
+  renderTables();
+  if (recInfo) renderRecs();
+}
+
+function processFrame(now){
+  if (now < muteUntil){ cand = null; return; }
+  const r = detect(analyser);
+  lastDb = r.db;
+  // 録音中は音程カーブも残す(解析窓の中央の時刻に合わせる)
+  if (recInfo && !recInfo.paused){
+    const cm = recInfo.curveM;
+    if (r.valid || (cm.length && !isNaN(cm[cm.length - 1]))){
+      recInfo.curveT.push(Math.max(0, recTimeAt(now) - WIN_CENTER_MS) / 1000);
+      cm.push(r.valid ? midiFloat(r.freq) : NaN);
+    }
+  }
+  if (r.valid){
+    invalidSince = null;
+    const mf = midiFloat(r.freq), midi = Math.round(mf);
+    recent.push({t:now, mf, f:r.freq});
+    graphPts.push({t:now, c:(mf - midi) * 100, m:midi});
+    const onset = r.db - prevDb > ONSET_DB;
+    if (cur){
+      if (onset && now - cur.t0 > 150){
+        finalize(cur); cur = null; cand = {midi, since:now};
+      } else if (midi !== cur.midi){
+        if (cur.diffMidi !== midi){ cur.diffMidi = midi; cur.diffSince = now; }
+        else if (now - cur.diffSince >= CHANGE_MS){
+          const t0 = cur.diffSince; finalize(cur); cur = newNote(midi, t0);
+        }
+      } else {
+        cur.diffMidi = null; cur.lastValid = now;
+        const c = (mf - cur.midi) * 100, age = now - cur.t0;
+        if (age >= LAND_FROM){
+          cur.early.push(c); cur.et.push(now);
+          // 補正: 直近3フレームの中央値が初めて閾値内に入った時間
+          if (cur.fix === null && cur.early.length >= 3 && Math.abs(median(cur.early.slice(-3))) <= S.thr) cur.fix = age;
+        }
+        if (age >= SETTLE_MS){
+          cur.samples.push(c); cur.st.push(now);
+          checkBeep(cur, now);
+        }
+      }
+    }
+    if (!cur){
+      if (!cand || cand.midi !== midi) cand = {midi, since:now};
+      else if (now - cand.since >= START_MS){ cur = newNote(midi, cand.since); cand = null; }
+    }
+  } else {
+    cand = null;
+    if (invalidSince === null){ invalidSince = now; graphPts.push({t:now, c:null}); }
+    if (cur && now - invalidSince >= END_MS){ finalize(cur); cur = null; }
+  }
+  prevDb = r.db;
+}
+
+/* ---------- 描画 ---------- */
+function fitCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {g, w, h};
+}
+
+function drawMeter(c){
+  const {g, w, h} = fitCanvas(el.meter);
+  g.clearRect(0, 0, w, h);
+  const pad = 16, x0 = pad, x1 = w - pad;
+  const X = v => x0 + (v + 50) / 100 * (x1 - x0);
+  g.fillStyle = 'rgba(76,195,138,0.18)';
+  g.fillRect(X(-S.thr), 8, X(S.thr) - X(-S.thr), h - 26);
+  g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'center';
+  for (let v = -50; v <= 50; v += 10){
+    g.beginPath(); g.moveTo(X(v), v === 0 ? 6 : 14); g.lineTo(X(v), h - 20); g.stroke();
+    g.fillText(v === 0 ? '0' : (v > 0 ? '+' + v : String(v)), X(v), h - 6);
+  }
+  if (c !== null){
+    const v = Math.max(-50, Math.min(50, c));
+    g.fillStyle = Math.abs(c) <= S.thr ? '#4cc38a' : (c > 0 ? '#e5534b' : '#4a90e2');
+    g.fillRect(X(v) - 3, 6, 6, h - 24);
+  }
+}
+
+function drawGraph(now){
+  const {g, w, h} = fitCanvas(el.graph);
+  g.clearRect(0, 0, w, h);
+  const padL = 34, padR = 8, padT = 8, padB = 8;
+  const Y = v => padT + (50 - v) / 100 * (h - padT - padB);
+  const X = t => padL + (1 - (now - t) / GRAPH_MS) * (w - padL - padR);
+  g.fillStyle = 'rgba(76,195,138,0.10)';
+  g.fillRect(padL, Y(S.thr), w - padL - padR, Y(-S.thr) - Y(S.thr));
+  g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'right';
+  for (const v of [-50, -25, 0, 25, 50]){
+    g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke();
+    g.fillText(v > 0 ? '+' + v : String(v), padL - 4, Y(v) + 4);
+  }
+  g.setLineDash([4, 4]); g.strokeStyle = '#d9a441';
+  for (const v of [S.thr, -S.thr]){ g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke(); }
+  g.setLineDash([]);
+  const mask = S.hideSlide === '1'
+    ? computeShowMask(graphPts.length, k => graphPts[k].t, k => graphPts[k].c === null ? NaN : graphPts[k].m + graphPts[k].c / 100, 80)
+    : null;
+  drawPitchLines(g, graphPts.length, k => graphPts[k].t, k => graphPts[k].c, k => graphPts[k].m, X, Y, 80, 0, mask);
+}
+
+/* 音程を線グラフで描く。音が途切れたとき・別の音に変わったとき・間隔が maxGap を超えたときは線を切る。
+   色は閾値内=緑、シャープ=赤、フラット=青で、同じ色が続く区間はまとめて1本のパスにする。 */
+const COL_OK = '#4cc38a', COL_SHARP = '#e5534b', COL_FLAT = '#4a90e2';
+const TRANSIT_MIN_MS = 50;      // これより短く通過した音は隠す
+const SLIDE_CENTS_PER_SEC = 800; // これより速く動いている区間は隠す
+
+/* スライド中の点を隠すための表示マスク(1=表示、0=非表示)。getT はms、getMF は小数のMIDI番号(NaN=無音) */
+const SLIDE_EDGE_CENTS_PER_SEC = 250; // スライドに隣接してこれより速く動いている点も隠す
+const MIN_VISIBLE_MS = 40;            // これより短く残った断片は隠す
+function computeShowMask(n, getT, getMF, maxGapMs){
+  const T = new Float64Array(n), MF = new Float64Array(n), slope = new Float64Array(n).fill(NaN);
+  for (let k = 0; k < n; k++){ T[k] = getT(k); MF[k] = getMF(k); }
+  for (let k = 1; k < n; k++){
+    if (MF[k] === MF[k] && MF[k - 1] === MF[k - 1] && T[k] > T[k - 1] && T[k] - T[k - 1] <= maxGapMs)
+      slope[k] = Math.abs(MF[k] - MF[k - 1]) * 100 / ((T[k] - T[k - 1]) / 1000);
+  }
+  // 1) 速く動いている点と、その前後で動き続けている点をスライドとみなす
+  const slide = new Uint8Array(n), queue = [];
+  for (let k = 0; k < n; k++) if (slope[k] > SLIDE_CENTS_PER_SEC){ slide[k] = 1; queue.push(k); }
+  while (queue.length){
+    const k = queue.pop();
+    for (const j of [k - 1, k + 1]){
+      if (j < 0 || j >= n || slide[j]) continue;
+      const s = Math.max(slope[j] || 0, j + 1 < n ? (slope[j + 1] || 0) : 0);
+      if (s > SLIDE_EDGE_CENTS_PER_SEC){ slide[j] = 1; queue.push(j); }
+    }
+  }
+  // 2) 同じ音にとどまった時間が短い区間(通過した音)を隠す
+  const mask = new Uint8Array(n);
+  let s0 = -1;
+  const close = (end) => {
+    if (s0 < 0) return;
+    if (T[end] - T[s0] >= TRANSIT_MIN_MS) for (let k = s0; k <= end; k++) mask[k] = slide[k] ? 0 : 1;
+    s0 = -1;
+  };
+  let last = -1;
+  for (let k = 0; k < n; k++){
+    if (MF[k] !== MF[k]){ close(last); last = -1; continue; }
+    if (s0 >= 0 && (Math.round(MF[k]) !== Math.round(MF[s0]) || T[k] - T[last] > maxGapMs)) close(last);
+    if (s0 < 0) s0 = k;
+    last = k;
+  }
+  close(last);
+  // 3) 残った断片のうち短すぎるものを隠す
+  for (let k = 0; k < n; ){
+    if (!mask[k]){ k++; continue; }
+    let e = k;
+    while (e + 1 < n && mask[e + 1] && T[e + 1] - T[e] <= maxGapMs) e++;
+    if (T[e] - T[k] < MIN_VISIBLE_MS) for (let j = k; j <= e; j++) mask[j] = 0;
+    k = e + 1;
+  }
+  return mask;
+}
+
+function drawPitchLines(g, n, getT, getC, getM, X, Y, maxGap, from, mask){
+  g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round';
+  let path = null, color = null, count = 0, prevT = 0, prevM = null, prevX = 0, prevY = 0;
+  const flush = () => {
+    if (path){
+      g.strokeStyle = color;
+      if (count === 1){ g.fillStyle = color; g.fillRect(prevX - 1, prevY - 1, 2, 2); }
+      else g.stroke(path);
+    }
+    path = null; count = 0;
+  };
+  for (let k = from || 0; k < n; k++){
+    const c = getC(k);
+    if (c === null || c !== c || (mask && !mask[k])){ flush(); prevM = null; continue; }   // c !== c は NaN
+    const t = getT(k), m = getM(k);
+    const x = X(t), y = Y(Math.max(-50, Math.min(50, c)));
+    const col = Math.abs(c) <= S.thr ? COL_OK : (c > 0 ? COL_SHARP : COL_FLAT);
+    const connect = path && m === prevM && t - prevT <= maxGap;
+    if (!connect){
+      flush(); path = new Path2D(); path.moveTo(x, y); color = col; count = 1;
+    } else if (col !== color){
+      path.lineTo(x, y); count++; flush();
+      path = new Path2D(); path.moveTo(x, y); color = col; count = 1;
+    } else if (x - prevX < 0.5 && k < n - 1){
+      // 1ピクセル未満しか進まない点は省いて描画を軽くする(全体表示の長い録音向け)
+      prevT = t; prevM = m;
+      continue;
+    } else {
+      path.lineTo(x, y); count++;
+    }
+    prevT = t; prevM = m; prevX = x; prevY = y;
+  }
+  flush();
+  g.lineWidth = 1;
+}
+
+function updateReadout(now){
+  while (recent.length && now - recent[0].t > SMOOTH_MS) recent.shift();
+  while (graphPts.length && now - graphPts[0].t > GRAPH_MS) graphPts.shift();
+  if (recent.length >= 2){
+    const mf = median(recent.map(p => p.mf));
+    const midi = Math.round(mf), c = (mf - midi) * 100;
+    const f = median(recent.map(p => p.f));
+    el.note.textContent = noteName(midi);
+    el.note.className = cls(c);
+    el.cents.textContent = fmtC(c) + ' セント';
+    el.cents.className = cls(c);
+    el.freq.textContent = f.toFixed(S.centsDigits === '0.1' ? 2 : 1) + ' Hz';
+    drawMeter(c);
+  } else {
+    drawMeter(null);
+  }
+  drawGraph(now);
+  if (recInfo){
+    el.recTime.textContent = fmtDur(recTimeAt(now) / 1000) + (recInfo.paused ? '(無音のため一時停止中)' : '');
+  }
+}
+
+function loop(){
+  const now = performance.now();
+  const fromPlayback = (pb && pb.playing) || now < snippetUntil;
+  if (fromPlayback && pbAn) processPlayback(now);
+  else if (running && analyser) processFrame(now);
+  recAutoPause(now, lastDb, running && !fromPlayback && now >= muteUntil);
+  el.mode.textContent = fromPlayback ? '録音を解析中' : (running ? '入力を解析中' : '');
+  if (pb){ pbUpdateUI(); highlightRows(); drawRecCurve(); }
+  updateReadout(now);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 記録の保存(IndexedDB) ---------- */
+const RETAIN_DAYS = 30;
+const SESSION_ID = Date.now();      // ページを開いた日時をセッションの開始とする
+let db = null;
+let baseOther = null;   // 直近30日のうち、このセッション以外の集計 {note:Map, deg:Map}
+let totalsMaps = null;  // 30日を過ぎて統合した全体の集計 {note:Map, deg:Map}
+const sessionStats = {note:new Map(), deg:new Map()};
+let storedCount30 = 0, sessionNotes = 0;
+
+function idbReq(r){ return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function idbDone(t){ return new Promise((res, rej) => { t.oncomplete = () => res(); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); }
+function dbOpen(){
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('fretlessTrainer', 1);
+    rq.onupgradeneeded = () => {
+      const d = rq.result;
+      const ns = d.createObjectStore('notes', {keyPath:'id', autoIncrement:true});
+      ns.createIndex('ts', 'ts'); ns.createIndex('session', 'session'); ns.createIndex('rec', 'rec');
+      d.createObjectStore('sessions', {keyPath:'id'});
+      d.createObjectStore('totals', {keyPath:'key'});
+    };
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+/* 集計の器。合計・二乗和・閾値超えを数えるヒストグラムを持つので、
+   平均・ばらつき・着地・補正・閾値超え率を後から(閾値を変えても)計算し直せる */
+function newStat(key){ return {key, n:0, sum:0, sumSq:0, landN:0, landSum:0, fixKnown:0, fixN:0, fixSum:0, hist:new Array(51).fill(0)}; }
+function addStat(s, e){
+  s.n++; s.sum += e.cents; s.sumSq += e.cents * e.cents;
+  if (e.land !== null && e.land !== undefined){ s.landN++; s.landSum += e.land; }
+  if (e.fix !== undefined){ s.fixKnown++; if (e.fix !== null){ s.fixN++; s.fixSum += e.fix; } }
+  s.hist[Math.min(50, Math.round(Math.abs(e.cents)))]++;
+}
+function mergeStat(a, b){
+  for (const k of ['n','sum','sumSq','landN','landSum','fixKnown','fixN','fixSum']) a[k] += b[k];
+  for (let i = 0; i <= 50; i++) a.hist[i] += b.hist[i];
+}
+function statKeys(e){
+  const keys = ['n:' + e.midi];
+  if (e.hit && e.deg) keys.push('d:' + e.deg);
+  return keys;
+}
+function emptyMaps(){ return {note:new Map(), deg:new Map()}; }
+function addToMaps(maps, e){
+  for (const key of statKeys(e)){
+    const m = key[0] === 'n' ? maps.note : maps.deg;
+    if (!m.has(key)) m.set(key, newStat(key));
+    addStat(m.get(key), e);
+  }
+}
+
+// 古い形式(ブラウザの簡易保存)のログがあれば移す
+async function migrateLegacy(){
+  const old = loadJSON('fltLog', null);
+  if (!old || !old.length){ try{ localStorage.removeItem('fltLog'); }catch(e){} return; }
+  const sid = old[0].ts || SESSION_ID - 1;
+  const t = db.transaction(['notes','sessions'], 'readwrite');
+  const ns = t.objectStore('notes');
+  for (const e of old){ const c = Object.assign({}, e); delete c.id; c.session = sid; ns.add(c); }
+  t.objectStore('sessions').put({id:sid, start:sid, end:old[old.length - 1].ts, count:old.length});
+  await idbDone(t);
+  try{ localStorage.removeItem('fltLog'); }catch(e){}
+}
+
+/* 集計の保存キーは「期間|集計キー」。期間は M2026-11(月)・Y2025(年)・U(時期不明) */
+function monthPeriod(ts){ const d = new Date(ts); return `M${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
+function splitKey(k){ const i = k.indexOf('|'); return i < 0 ? ['U', k] : [k.slice(0, i), k.slice(i + 1)]; }
+function periodLabel(p){
+  if (p[0] === 'Y') return `${p.slice(1)}年`;
+  if (p[0] === 'M'){ const [y, m] = p.slice(1).split('-'); return `${y}年${Number(m)}月`; }
+  return '時期不明';
+}
+
+// 1) 30日を過ぎた音を、その音を弾いた月の集計に足し込んでから削除する
+function rollNotesToMonths(){
+  return new Promise((res, rej) => {
+    const cutoff = Date.now() - RETAIN_DAYS * 86400000;
+    const t = db.transaction(['notes','totals','sessions'], 'readwrite');
+    const totalsStore = t.objectStore('totals');
+    const add = new Map();
+    const cur = t.objectStore('notes').index('ts').openCursor(IDBKeyRange.upperBound(cutoff, true));
+    cur.onsuccess = () => {
+      const c = cur.result;
+      if (c){
+        const e = c.value, per = monthPeriod(e.ts);
+        for (const k of statKeys(e)){
+          const key = per + '|' + k;
+          if (!add.has(key)) add.set(key, newStat(key));
+          addStat(add.get(key), e);
+        }
+        c.delete(); c.continue();
+        return;
+      }
+      for (const [key, st] of add){
+        const g = totalsStore.get(key);
+        g.onsuccess = () => { const old = g.result; if (old){ mergeStat(old, st); totalsStore.put(old); } else totalsStore.put(st); };
+      }
+      const ss = t.objectStore('sessions').openCursor();
+      ss.onsuccess = () => {
+        const c2 = ss.result;
+        if (!c2) return;
+        if ((c2.value.end || c2.value.start) < cutoff) c2.delete();
+        c2.continue();
+      };
+    };
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+
+// 2) 12か月を過ぎた月の集計を年の集計にまとめる(期間のない古い形式は「時期不明」に移す)
+async function rollMonthsToYears(){
+  const t = db.transaction('totals', 'readwrite');
+  const store = t.objectStore('totals');
+  const all = await idbReq(store.getAll());
+  const byKey = new Map(all.map(x => [x.key, x]));
+  const changed = new Set();
+  const now = new Date(), nowIdx = now.getFullYear() * 12 + now.getMonth();
+  const moveInto = (target, src) => {
+    let dst = byKey.get(target);
+    if (!dst){ dst = newStat(target); byKey.set(target, dst); }
+    mergeStat(dst, src); changed.add(target);
+  };
+  for (const st of all){
+    if (st.key.indexOf('|') < 0){ store.delete(st.key); moveInto('U|' + st.key, st); continue; }
+    const [per, sk] = splitKey(st.key);
+    if (per[0] !== 'M') continue;
+    const [y, m] = per.slice(1).split('-').map(Number);
+    if (y * 12 + (m - 1) < nowIdx - 12){ store.delete(st.key); moveInto(`Y${y}|${sk}`, st); }
+  }
+  for (const k of changed) store.put(byKey.get(k));
+  await idbDone(t);
+}
+
+async function rollover(){
+  await rollNotesToMonths();
+  await rollMonthsToYears();
+}
+
+let periodMaps = new Map();   // 期間 -> {note, deg}
+async function loadBase(){
+  const other = emptyMaps(), totals = emptyMaps(), periods = new Map();
+  let count = 0;
+  const t = db.transaction(['notes','totals'], 'readonly');
+  const all = await idbReq(t.objectStore('totals').getAll());
+  for (const st of all){
+    const [per, sk] = splitKey(st.key);
+    if (!periods.has(per)) periods.set(per, emptyMaps());
+    for (const maps of [periods.get(per), totals]){
+      const m = sk[0] === 'n' ? maps.note : maps.deg;
+      if (!m.has(sk)) m.set(sk, newStat(sk));
+      mergeStat(m.get(sk), st);
+    }
+  }
+  await new Promise((res, rej) => {
+    const cur = t.objectStore('notes').openCursor();
+    cur.onsuccess = () => {
+      const c = cur.result;
+      if (!c){ res(); return; }
+      if (c.value.session !== SESSION_ID){ addToMaps(other, c.value); count++; }
+      c.continue();
+    };
+    cur.onerror = () => rej(cur.error);
+  });
+  baseOther = other; totalsMaps = totals; periodMaps = periods; storedCount30 = count;
+}
+
+function storeNote(entry){
+  entry.session = SESSION_ID;
+  sessionNotes++;
+  addToMaps(sessionStats, entry);
+  if (!db) return;
+  try{
+    const t = db.transaction(['notes','sessions'], 'readwrite');
+    const r = t.objectStore('notes').add(Object.assign({}, entry));
+    r.onsuccess = () => { entry.id = r.result; };
+    t.objectStore('sessions').put({id:SESSION_ID, start:SESSION_ID, end:entry.ts, count:sessionNotes});
+  }catch(e){ el.status.textContent = '記録を保存できませんでした: ' + e.message; }
+}
+
+async function getStoredNotes(){
+  if (!db) return LOG.filter(e => e.session === SESSION_ID);
+  const list = await idbReq(db.transaction('notes', 'readonly').objectStore('notes').index('ts').getAll());
+  return list;
+}
+
+// 保存した録音を読み込んだとき、その録音に対応する過去の音をログの表に加える
+async function loadNotesForRec(id){
+  if (!db) return LOG.filter(e => e.rec === id).length;
+  const list = await idbReq(db.transaction('notes', 'readonly').objectStore('notes').index('rec').getAll(id));
+  const have = new Set(LOG.map(e => e.id).filter(x => x !== undefined));
+  for (const e of list) if (!have.has(e.id)) LOG.push(e);
+  LOG.sort((a, b) => a.ts - b.ts);
+  return list.length;
+}
+
+async function initStorage(){
+  try{
+    if (!window.indexedDB) throw new Error('このブラウザでは保存できません');
+    db = await dbOpen();
+    await migrateLegacy();
+    await rollover();
+    await loadBase();
+  }catch(e){
+    db = null; baseOther = emptyMaps(); totalsMaps = emptyMaps();
+    el.status.textContent = '記録を保存できません(このセッションの間だけ集計します): ' + e.message;
+  }
+  renderTables();
+}
+
+/* ---------- 表 ---------- */
+const SCOPE_LABEL = {session:'このセッション', '30d':'直近30日', all:'全期間'};
+
+function currentMaps(){
+  const by = S.groupBy === 'deg' ? 'deg' : 'note';
+  const list = [sessionStats[by]];
+  if (S.scope !== 'session'){
+    if (!baseOther) return null;
+    list.push(baseOther[by]);
+    if (S.scope === 'all') list.push(totalsMaps[by]);
+  }
+  const out = new Map();
+  for (const m of list) for (const [k, s] of m){ if (!out.has(k)) out.set(k, newStat(k)); mergeStat(out.get(k), s); }
+  return out;
+}
+
+function statRow(s){
+  const sk = splitKey(s.key)[1];
+  const byDeg = sk[0] === 'd', id = sk.slice(2);
+  const mean = s.sum / s.n;
+  const sd = Math.sqrt(Math.max(0, s.sumSq / s.n - mean * mean));
+  let overN = 0;
+  for (let i = 0; i <= 50; i++) if (i > S.thr) overN += s.hist[i];
+  const midi = byDeg ? null : Number(id);
+  return {key:id, label: byDeg ? id + ' 度' : noteName(midi), order: byDeg ? DEG_NAMES.indexOf(id) : midi,
+          n:s.n, mean, sd, over:overN / s.n,
+          land: s.landN ? s.landSum / s.landN : null, fix: s.fixN ? s.fixSum / s.fixN : null,
+          unreached: s.fixKnown ? (s.fixKnown - s.fixN) / s.fixKnown : 0, refMidi:midi};
+}
+
+function summarize(maps){
+  maps = maps || currentMaps();
+  if (!maps) return null;
+  const rows = [...maps.values()].filter(s => s.n).map(statRow);
+  const cmp = {pitch:(a, b) => a.order - b.order, over:(a, b) => b.over - a.over,
+               mean:(a, b) => Math.abs(b.mean) - Math.abs(a.mean), count:(a, b) => b.n - a.n}[S.sortBy];
+  return rows.sort(cmp);
+}
+
+function fixText(fix, unreached){
+  const base = fix === null ? '—' : Math.round(fix) + 'ms';
+  return unreached > 0 ? `${base}<span class="dim">(未達${Math.round(unreached * 100)}%)</span>` : base;
+}
+
+function renderTables(){
+  const byDeg = S.groupBy === 'deg';
+  el.sumTitle.textContent = `${byDeg ? '度数ごとの集計(課題モードで狙った音)' : '実音ごとの集計'}・${SCOPE_LABEL[S.scope]}`;
+  el.sumKey.textContent = byDeg ? '度数' : '実音';
+  const rows = summarize();
+  if (!rows){
+    el.sumBody.innerHTML = '<tr><td colspan="8" class="dim">保存された記録を読み込んでいます…</td></tr>';
+  } else {
+    el.sumBody.innerHTML = rows.map(r =>
+      `<tr><td>${r.label}</td><td>${r.n}</td><td class="${cls(r.mean)}">${fmtC(r.mean)}</td>` +
+      `<td>${r.sd.toFixed(S.centsDigits === '0.1' ? 1 : 0)}</td>` +
+      `<td class="${r.land === null ? '' : cls(r.land)}">${r.land === null ? '—' : fmtC(r.land)}</td>` +
+      `<td>${fixText(r.fix, r.unreached)}</td>` +
+      `<td>${Math.round(r.over * 100)}%</td>` +
+      `<td>${r.refMidi === null ? '' : `<button class="mini" data-ref="${r.refMidi}">♪</button>`}</td></tr>`).join('') ||
+      `<tr><td colspan="8" class="dim">${byDeg ? '課題モードの記録はまだありません' : '記録はまだありません'}</td></tr>`;
+  }
+
+  const start = Math.max(0, LOG.length - 300);
+  let html = '';
+  for (let i = LOG.length - 1; i >= start; i--){
+    const e = LOG[i];
+    const time = new Date(e.ts).toLocaleTimeString('ja-JP', {hour12:false});
+    const hasRec = e.rec !== undefined && RECS.has(e.rec);
+    const dis = hasRec ? '' : ' disabled';
+    const dat = hasRec ? ` data-rec="${e.rec}" data-off="${e.off}" data-dur="${e.dur}"` : '';
+    const rowCls = e.hit === false ? ' class="wrong"' : '';
+    const deg = e.deg ? (e.hit === false ? `${e.deg}<span class="dim">(目標${e.target})</span>` : e.deg) : '';
+    const land = e.land === null || e.land === undefined ? '—' : `<span class="${cls(e.land)}">${fmtC(e.land)}</span>`;
+    const fix = e.fix === undefined ? '—' : (e.fix === null ? '<span class="dim">未達</span>' : e.fix + 'ms');
+    html += `<tr${dat}${rowCls}><td>${time}</td><td>${e.note}</td><td>${deg}</td>` +
+            `<td class="${cls(e.cents)}">${fmtC(e.cents)}</td><td>${land}</td><td>${fix}</td>` +
+            `<td><span class="btns">` +
+            `<button class="mini" data-act="rec" data-i="${i}"${dis}>録音</button>` +
+            `<button class="mini" data-act="ref" data-i="${i}">正解</button>` +
+            `<button class="mini" data-act="cmp" data-i="${i}"${dis}>比較</button>` +
+            `</span></td></tr>`;
+  }
+  el.logBody.innerHTML = html;
+  el.logCount.textContent = `このセッション: ${sessionNotes}音` +
+    (db ? `・保存中(直近30日): ${storedCount30 + sessionNotes}音` : '・保存なし');
+}
+
+el.logBody.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b || b.disabled) return;
+  const entry = LOG[Number(b.dataset.i)];
+  if (!entry) return;
+  ensureCtx();
+  if (b.dataset.act === 'ref'){ stopPlayback(); playRef(entry.midi); }
+  else playSnippet(entry, b.dataset.act === 'cmp');
+});
+el.sumBody.addEventListener('click', e => {
+  const b = e.target.closest('button[data-ref]');
+  if (!b) return;
+  ensureCtx(); stopPlayback(); playRef(Number(b.dataset.ref));
+});
+
+/* ---------- CSV ---------- */
+function download(name, text){
+  const blob = new Blob(['﻿' + text], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function stamp(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function isoLocal(ts){
+  const d = new Date(ts), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+const csvVal = v => (v === null || v === undefined) ? '' : v;
+function sumHead(){ return `回数,平均(セント),ばらつき(セント),着地平均(セント),補正平均(ms),補正未達率,閾値超え率(閾値±${S.thr})`; }
+function sumCells(r){
+  return [r.n, r.mean.toFixed(1), r.sd.toFixed(1), r.land === null ? '' : r.land.toFixed(1),
+          r.fix === null ? '' : Math.round(r.fix), Math.round(r.unreached * 100) + '%', Math.round(r.over * 100) + '%'];
+}
+
+$('csvLog').addEventListener('click', async () => {
+  const list = S.scope === 'session' ? LOG.filter(e => e.session === SESSION_ID) : await getStoredNotes();
+  const lines = ['セッション開始,日時,実音,MIDI,ズレ(セント),着地(セント),補正(ms),最大ズレ(セント),長さ(ms),閾値超え(現在の閾値),' +
+                 '課題ID,目標,度数,目標どおり,録音ファイル,録音内の位置(秒)'];
+  for (const e of list){
+    const rf = e.rec !== undefined ? `fretless_rec_${e.rec}` : '';
+    const off = e.off !== undefined ? e.off.toFixed(3) : '';
+    const hit = e.hit === undefined ? '' : (e.hit ? 1 : 0);
+    lines.push([e.session ? isoLocal(e.session) : '', isoLocal(e.ts), e.note, e.midi, e.cents, csvVal(e.land),
+                e.fix === undefined ? '' : (e.fix === null ? '未達' : e.fix),
+                e.max, e.dur, Math.abs(e.cents) > S.thr ? 1 : 0,
+                csvVal(e.task), csvVal(e.target), csvVal(e.deg), hit, rf, off].join(','));
+  }
+  download(`fretless_log_${S.scope === 'session' ? 'session' : '30days'}_${stamp()}.csv`, lines.join('\n'));
+});
+
+$('csvSum').addEventListener('click', () => {
+  const rows = summarize();
+  if (!rows) return;
+  const byDeg = S.groupBy === 'deg';
+  const lines = [`${byDeg ? '度数' : '実音'},${sumHead()}`];
+  for (const r of rows) lines.push([r.label, ...sumCells(r)].join(','));
+  download(`fretless_summary_${S.scope}_${byDeg ? 'degree' : 'note'}_${stamp()}.csv`, lines.join('\n'));
+});
+
+// 年・月・セッションごとの集計を1つのCSVにまとめる
+$('csvSessions').addEventListener('click', async () => {
+  const notes = await getStoredNotes();
+  const bySession = new Map();
+  for (const e of notes){
+    const sid = e.session || 0;
+    if (!bySession.has(sid)) bySession.set(sid, emptyMaps());
+    addToMaps(bySession.get(sid), e);
+  }
+  const lines = [`区分,期間,単位,実音・度数,${sumHead()}`];
+  const pushMaps = (kind, label, maps) => {
+    for (const [unit, m] of [['実音', maps.note], ['度数', maps.deg]]){
+      const rows = [...m.values()].filter(x => x.n).map(statRow).sort((a, b) => a.order - b.order);
+      for (const r of rows) lines.push([kind, label, unit, r.label, ...sumCells(r)].join(','));
+    }
+  };
+  const pers = [...periodMaps.keys()];
+  for (const p of pers.filter(p => p[0] === 'Y').sort()) pushMaps('年', periodLabel(p), periodMaps.get(p));
+  for (const p of pers.filter(p => p[0] === 'M').sort()) pushMaps('月', periodLabel(p), periodMaps.get(p));
+  for (const p of pers.filter(p => p[0] === 'U')) pushMaps('不明', periodLabel(p), periodMaps.get(p));
+  for (const sid of [...bySession.keys()].sort((a, b) => a - b)) pushMaps('セッション', sid ? isoLocal(sid) : '不明', bySession.get(sid));
+  download(`fretless_periods_${stamp()}.csv`, lines.join('\n'));
+});
+
+$('clearLog').addEventListener('click', async () => {
+  if (!confirm('保存されているすべての記録(直近30日の音・月ごと・年ごとの集計)を消去しますか?(録音は消えません)')) return;
+  if (db){
+    const t = db.transaction(['notes','sessions','totals'], 'readwrite');
+    for (const s of ['notes','sessions','totals']) t.objectStore(s).clear();
+    await idbDone(t);
+  }
+  LOG = []; sessionNotes = 0; storedCount30 = 0;
+  sessionStats.note.clear(); sessionStats.deg.clear();
+  baseOther = emptyMaps(); totalsMaps = emptyMaps(); periodMaps = new Map();
+  renderTables(); renderRecs();
+});
+
+/* ---------- 開始 ---------- */
+el.start.addEventListener('click', () => { running ? stop() : start(); });
+el.recBtn.addEventListener('click', () => { recInfo ? stopRec() : startRec(); });
+el.droneBtn.addEventListener('click', toggleDrone);
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && running && !wakeLock){
+    try{ if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+  }
+});
+window.addEventListener('beforeunload', e => {
+  const unsaved = [...RECS.values()].some(r => !r.saved) || !!recInfo;
+  if (unsaved){ e.preventDefault(); e.returnValue = ''; }
+});
+fftPrepare(8192);   // 三角関数の表はページを開いたときに一度だけ計算して保持する
+bindSettings();
+renderTables();
+renderRecs();
+initStorage();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

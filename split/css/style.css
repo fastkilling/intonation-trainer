@@ -1,0 +1,68 @@
+:root{
+  --bg:#14161a;--panel:#1d2026;--line:#2c3038;--text:#e6e8ec;--muted:#8b919c;
+  --ok:#4cc38a;--sharp:#e5534b;--flat:#4a90e2;--accent:#d9a441;--rec:#e5534b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:600}
+#status{color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;max-width:1300px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.panel h2{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:600}
+.panel h2:first-child{margin-top:0}
+.full{grid-column:1/-1}
+button{background:#2b3039;color:var(--text);border:1px solid #3a404b;border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer}
+button:hover{background:#343a45}
+button:disabled{opacity:.35;cursor:default}
+button.primary{background:var(--accent);color:#1a1a1a;border-color:var(--accent);font-weight:600}
+button.rec-on{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:600}
+button.mini{padding:3px 7px;font-size:12px}
+select,input[type=number],input[type=text]{background:#12141a;color:var(--text);border:1px solid #3a404b;border-radius:6px;padding:5px 6px;font-size:13px}
+input[type=number]{width:80px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.hint{color:var(--muted);font-size:11px;margin:2px 0 8px;line-height:1.5}
+#readout{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:8px}
+#note{font-size:64px;font-weight:700;min-width:150px;font-variant-numeric:tabular-nums}
+#cents{font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;min-width:140px}
+#freq{color:var(--muted);font-variant-numeric:tabular-nums}
+#mode{font-size:12px;color:var(--muted);margin-left:auto}
+canvas{width:100%;display:block;background:#101216;border-radius:6px}
+#meter{height:70px;margin-bottom:10px}
+#graph{height:200px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}
+td:first-child,th:first-child{text-align:left}
+.scroll{max-height:340px;overflow:auto}
+.sharp{color:var(--sharp)}.flat{color:var(--flat)}.ok{color:var(--ok)}.dim{color:var(--muted)}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1000px){.tables{grid-template-columns:1fr}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.legend{color:var(--muted);font-size:12px}
+#recList{list-style:none;padding:0;margin:6px 0 0}
+#recList li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+#recTime{font-variant-numeric:tabular-nums;color:var(--rec);font-weight:600;font-size:12px}
+.btns{display:flex;gap:4px;justify-content:flex-end}
+.pbbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:6px;background:#171a1f}
+.pbbar[hidden]{display:none}
+#pbSeek{flex:1;min-width:160px}
+#recCurve{flex-basis:100%;height:170px;cursor:pointer}
+#pbLabel{color:var(--accent);font-size:12px;font-weight:600}
+#pbTime{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+tr.playing td{background:#2c3340}
+tr.wrong td{color:var(--muted)}
+/* 課題モード */
+.task{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#171a1f}
+.task-controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.task-controls label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+#taskSeq{width:100%;margin-top:6px}
+#taskView{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:10px}
+#taskView[hidden]{display:none}
+#taskTarget{font-size:48px;font-weight:700;color:var(--accent);min-width:130px}
+#taskDeg{font-size:20px;color:var(--muted)}
+#taskNext{font-size:18px;color:var(--muted);letter-spacing:.05em}
+#taskInfo{font-size:13px;margin-left:auto;text-align:right;line-height:1.6}
+#taskResult{margin-top:8px;font-size:13px;line-height:1.6}

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音程トレーナー</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>音程トレーナー</h1>
+  <button id="startBtn" class="primary">開始</button>
+  <span id="status">停止中</span>
+</header>
+
+<main>
+  <section class="panel">
+    <div id="readout">
+      <div id="note">—</div>
+      <div id="cents">&nbsp;</div>
+      <div id="freq">&nbsp;</div>
+      <div id="mode"></div>
+    </div>
+    <canvas id="meter"></canvas>
+    <canvas id="graph"></canvas>
+    <div class="legend">直近10秒の音程の推移。中央線が0セント、点線が閾値です。音が途切れたときや別の音に変わったときは線が切れます。</div>
+    <div id="pbBar" class="pbbar" hidden>
+      <canvas id="recCurve"></canvas>
+      <span id="pbLabel"></span>
+      <button id="pbBack" class="mini">−5秒</button>
+      <button id="pbToggle" class="mini">一時停止</button>
+      <button id="pbFwd" class="mini">+5秒</button>
+      <input id="pbSeek" type="range" min="0" max="1000" value="0">
+      <span id="pbTime"></span>
+      <label class="legend">表示幅
+        <select id="rcZoom">
+          <option value="all">全体</option>
+          <option value="60">60秒</option>
+          <option value="30">30秒</option>
+          <option value="10">10秒</option>
+        </select></label>
+      <button id="pbClose" class="mini">閉じる</button>
+    </div>
+
+    <div class="task">
+      <div class="task-controls">
+        <strong style="font-size:13px">課題モード</strong>
+        <label>種類
+          <select id="taskType">
+            <option value="scale">スケール</option>
+            <option value="seq">音列を入力</option>
+          </select></label>
+        <label>ルート
+          <select id="taskRoot"></select><select id="taskRootOct"></select></label>
+        <span id="scaleOpts" class="task-controls">
+          <label>スケール
+            <select id="taskScale">
+              <option value="major">メジャー</option>
+              <option value="minor">ナチュラルマイナー</option>
+              <option value="majpent">メジャーペンタ</option>
+              <option value="minpent">マイナーペンタ</option>
+              <option value="ryukyu">琉球音階</option>
+              <option value="triad">メジャートライアド</option>
+              <option value="dom7">ドミナント7th</option>
+              <option value="chrom">クロマチック</option>
+            </select></label>
+          <label>音域
+            <select id="taskLo"></select>〜<select id="taskHi"></select></label>
+          <label>順番
+            <select id="taskOrder">
+              <option value="updown">上行→下行</option>
+              <option value="up">上行</option>
+              <option value="down">下行</option>
+              <option value="random">ランダム(16音)</option>
+            </select></label>
+        </span>
+        <button id="taskBtn" class="mini">課題を開始</button>
+      </div>
+      <input id="taskSeq" type="text" placeholder="例: G2 C3 E3 C3 E3 D3 (音名+オクターブをスペース区切り。♭はbで入力)" hidden>
+      <div id="taskView" hidden>
+        <div><div id="taskTarget">—</div><div id="taskDeg"></div></div>
+        <div id="taskNext"></div>
+        <div id="taskInfo"></div>
+      </div>
+      <div id="taskResult"></div>
+      <div class="hint">正しい音を弾くと自動で次の課題に進みます。違う音を弾いた場合は進まずに記録だけします。度数はルートから数えた平均律の度数です。</div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h2>入力</h2>
+    <div class="row"><label for="device">入力デバイス</label>
+      <select id="device"><option value="">既定</option></select></div>
+    <div class="row"><label for="channel">チャンネル</label>
+      <select id="channel">
+        <option value="mix">ミックス</option>
+        <option value="L">左(IN1)</option>
+        <option value="R">右(IN2)</option>
+      </select></div>
+    <div class="hint">UR22のINPUT 2に挿した場合は「右(IN2)」が確実です。</div>
+
+    <h2>録音</h2>
+    <div class="row">
+      <button id="recBtn" disabled>● 録音開始</button>
+      <span id="recTime"></span>
+    </div>
+    <div class="row"><label for="recKbps">音質</label>
+      <select id="recKbps">
+        <option value="32">低(32kbps・約0.24MB/分)</option>
+        <option value="64">標準(64kbps・約0.48MB/分)</option>
+        <option value="128">高(128kbps・約0.96MB/分)</option>
+      </select></div>
+    <div class="row"><label for="recAuto">無音のときは一時停止</label>
+      <select id="recAuto">
+        <option value="1">オン(2秒後)</option>
+        <option value="0">オフ</option>
+      </select></div>
+    <div class="row">
+      <label class="legend" for="recLoad">保存した録音を読み込む</label>
+      <input id="recLoad" type="file" accept="audio/*,.webm,.ogg,.m4a" style="max-width:150px;font-size:11px">
+    </div>
+    <ul id="recList"></ul>
+    <div class="hint">「▶」で録音を再生しながら、針とグラフでズレを確認できます。録音全体の音程カーブも表示され、クリックした位置から再生できます。再生中は入力の解析とログの記録を止めます。</div>
+    <div class="hint">録音はこのページを閉じると消えます。残したい録音は「保存」してください。保存したファイルを読み込むと、ログの各音と再び対応づけられます(ファイル名は変えないでください)。</div>
+
+    <h2>判定</h2>
+    <div class="row"><label for="a4">基準ピッチ A4 (Hz)</label><input id="a4" type="number" min="415" max="466" step="0.5"></div>
+    <div class="row"><label for="thr">閾値 (±セント)</label><input id="thr" type="number" min="1" max="49" step="1"></div>
+    <div class="row"><label for="beepOn">エラー音</label>
+      <select id="beepOn"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="row"><label for="beepMode">鳴らし方</label>
+      <select id="beepMode">
+        <option value="once">1音につき1回</option>
+        <option value="cont">ずれている間くり返す</option>
+      </select></div>
+    <div class="hint">高い音=シャープ、低い音=フラットで鳴ります。</div>
+    <div class="row"><label for="centsDigits">セントの表示単位</label>
+      <select id="centsDigits">
+        <option value="1">1セント</option>
+        <option value="0.1">0.1セント</option>
+      </select></div>
+    <div class="hint">表示だけを丸めます。判定・集計・CSVは0.1セント単位のまま計算します。</div>
+
+    <h2>正しい音(参照音)</h2>
+    <div class="row"><label for="refOct">鳴らす高さ</label>
+      <select id="refOct">
+        <option value="0">実音のまま</option>
+        <option value="1">1オクターブ上</option>
+        <option value="2">2オクターブ上</option>
+      </select></div>
+    <div class="row"><label for="refVol">音量</label>
+      <select id="refVol">
+        <option value="0.08">小</option>
+        <option value="0.16">中</option>
+        <option value="0.3">大</option>
+      </select></div>
+    <div class="row">
+      <span>ドローン</span>
+      <span>
+        <select id="droneNote"></select>
+        <select id="droneOct"></select>
+        <button id="droneBtn" class="mini">鳴らす</button>
+      </span>
+    </div>
+    <div class="hint">スピーカーで低音が聞こえにくいときは「1オクターブ上」にしてください。ドローンはライン入力(UR22など)で使ってください。マイク入力だとドローン自体を検出してしまいます。</div>
+
+    <h2>検出</h2>
+    <div class="row"><label for="volDb">音量の下限 (dBFS)</label><input id="volDb" type="number" min="-90" max="-10" step="1"></div>
+    <div class="row"><label for="clarity">明瞭度の下限</label><input id="clarity" type="number" min="0.5" max="0.99" step="0.01"></div>
+    <div class="hint">反応しにくいときは音量の下限を下げてください。誤検出が多いときは明瞭度の下限を上げてください。</div>
+    <div class="row"><label for="hideSlide">グラフでスライド中を隠す</label>
+      <select id="hideSlide"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="hint">オンにすると、スライドで通過している途中の音程をグラフに描きません。着地した後の補正やビブラートは表示します。ログの記録には影響しません。</div>
+  </aside>
+
+  <section class="panel full">
+    <div class="toolbar">
+      <label class="legend" for="scope">集計の範囲</label>
+      <select id="scope">
+        <option value="session">このセッション</option>
+        <option value="30d">直近30日</option>
+        <option value="all">全期間</option>
+      </select>
+      <label class="legend" for="groupBy">集計の単位</label>
+      <select id="groupBy">
+        <option value="note">実音ごと</option>
+        <option value="deg">度数ごと(課題モード)</option>
+      </select>
+      <label class="legend" for="sortBy">並び順</label>
+      <select id="sortBy">
+        <option value="pitch">音の高さ・度数</option>
+        <option value="over">閾値超え率</option>
+        <option value="mean">平均のズレの大きさ</option>
+        <option value="count">回数</option>
+      </select>
+      <span class="legend" id="logCount"></span>
+    </div>
+    <div class="toolbar">
+      <button id="csvLog">ログをCSV保存</button>
+      <button id="csvSum">集計をCSV保存</button>
+      <button id="csvSessions">期間別集計をCSV保存</button>
+      <button id="clearLog">すべての記録を消去</button>
+    </div>
+    <div class="tables">
+      <div>
+        <h2 id="sumTitle">実音ごとの集計</h2>
+        <div class="scroll"><table id="sumTable">
+          <thead><tr><th id="sumKey">実音</th><th>回数</th><th>平均</th><th>ばらつき</th><th>着地</th><th>補正</th><th>超え率</th><th>正解</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+      <div>
+        <h2>音ごとのログ(新しい順)</h2>
+        <div class="scroll"><table id="logTable">
+          <thead><tr><th>時刻</th><th>実音</th><th>度数</th><th>ズレ</th><th>着地</th><th>補正</th><th>聴く</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="hint">
+      記録はページを開いた日時ごとのセッションとして保存します。直近30日は音ごと(セッションごとに集計可能)に残し、30日を過ぎた分は月ごとの集計に、12か月を過ぎた月は年ごとの集計にまとめます。
+      「ズレ」は各音の安定した部分(弾き始めから120ms以降)の中央値です。
+      「着地」は弾き始めから40〜120msの音程で、指が最初に着いた位置のズレを表します。
+      「補正」は弾き始めから閾値内に収まるまでの時間です。閾値内に収まらなかった音は「未達」と表示します。
+      「録音」はその音を録音から再生、「正解」は正しい高さの参照音、「比較」は録音の直後に参照音を続けて鳴らします。
+    </div>
+  </section>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/elements.js"></script>
+<script src="js/audio-input.js"></script>
+<script src="js/pitch.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/recorder.js"></script>
+<script src="js/playback.js"></script>
+<script src="js/task.js"></script>
+<script src="js/segmenter.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/tables.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
