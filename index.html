@@ -13,10 +13,32 @@
 body{margin:0;background:var(--bg);color:var(--text);
   font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#meterWrap{position:relative;min-width:0}
+#top.fan #meterWrap{flex:1}
+#blindNote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:86%;padding:8px 12px;border:1px solid #6a5acd;border-radius:8px;background:rgba(24,20,48,0.88);color:#d8d2ff;font-size:13px;line-height:1.6;text-align:center;pointer-events:none}
+#blindNote[hidden]{display:none}
+#top:not(.fan) #blindNote{padding:3px 10px;font-size:12px;line-height:1.4;white-space:nowrap;max-width:none}
+#top:not(.fan) #blindNote br{display:none}
+#top:not(.fan) #blindNote strong{margin-right:.6em}
+#devWrap{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);min-width:0}
+#device{max-width:300px;min-width:0;text-overflow:ellipsis}
+aside .box{padding:10px;border:1px solid var(--line);border-radius:6px;background:#171a1f;margin-bottom:12px}
+aside .box h2{margin-top:0}
+#settingsOverlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50}
+#settingsPanel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);overflow:auto;background:var(--panel);border-left:1px solid var(--line);z-index:51;padding:12px 14px 40px}
+#settingsPanel[hidden],#settingsOverlay[hidden]{display:none}
+.sp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px}
+.sgroup{border-top:1px solid var(--line);padding:4px 0}
+.sgroup>summary{cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
+.sp-foot{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:700px){.tools{grid-template-columns:1fr}}
+.tools .box{padding:10px;border:1px solid var(--line);border-radius:6px;background:#171a1f}
+.tools h2{margin-top:0}
 h1{font-size:16px;margin:0;font-weight:600}
 #status{color:var(--muted);font-size:12px}
 main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;max-width:1300px;margin:0 auto}
-@media(max-width:900px){main{grid-template-columns:1fr}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
 .panel h2{font-size:13px;margin:14px 0 8px;color:var(--muted);font-weight:600}
 .panel h2:first-child{margin-top:0}
@@ -36,7 +58,7 @@ input[type=number]{width:80px}
 #top.fan #readout{flex-direction:column;align-items:flex-start;gap:4px;min-width:190px}
 #top.fan #meter{flex:1;height:180px;min-width:0}
 #readout{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:8px}
-@media(max-width:700px){#top.fan{flex-direction:column;align-items:stretch}#top.fan #meter{flex:none;height:180px}}
+@media(max-width:700px){#top.fan{flex-direction:column;align-items:stretch}#top.fan #meterWrap{flex:none}#top.fan #meter{flex:none;height:180px}}
 #note{font-size:64px;font-weight:700;min-width:150px;font-variant-numeric:tabular-nums}
 #cents{font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;min-width:140px}
 #freq{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -68,7 +90,7 @@ td:first-child,th:first-child{text-align:left}
 #biasChart{width:100%;height:120px;display:block;cursor:default}
 #biasLegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-top:4px}
 #biasLegend i{display:inline-block;vertical-align:middle;margin-right:4px}
-@media(max-width:1000px){.tables{grid-template-columns:1fr}}
+@media(max-width:1000px){.tables{grid-template-columns:minmax(0,1fr)}}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .legend{color:var(--muted);font-size:12px}
 #recList{list-style:none;padding:0;margin:6px 0 0}
@@ -103,13 +125,15 @@ tr.wrong td{color:var(--muted)}
   <button id="micBtn" class="modeBtn" title="オフにするとマイクを閉じます(チューナーも止まります)">マイク: オン</button>
   <button id="ringBtn" class="modeBtn" title="グラフを流し、ログと振り返り用の音を記録します。オフの間もチューナーは動いています">記録: オフ</button>
   <span class="legend"><kbd>Space</kbd> で記録の開始・停止</span>
-  <button id="blindBtn" class="modeBtn" title="記録中は音程の表示を隠し、記録を止めたら演奏の先頭から振り返ります">ブラインド: オフ</button>
+  <button id="blindBtn" class="modeBtn" title="弾いている間はメーターを表示しません(エラー音も鳴りません)。記録を止めて振り返りの再生をすると、その位置の音程をメーターに表示します">ブラインド: オフ</button>
   <span id="status">停止中</span>
+  <label id="devWrap">入力 <select id="device"><option value="">既定</option></select></label>
+  <button id="settingsBtn">⚙ 設定</button>
 </header>
 
 <main>
   <section class="panel">
-    <div id="blindMsg"><strong>ブラインドで記録中</strong><span>耳だけで合わせてください。記録を止める(またはSpace)と、演奏の先頭から振り返れます。</span></div>
+    <div id="blindMsg"><strong>ブラインドで記録中</strong><span>耳だけで合わせてください。記録を止める(またはSpace)と、演奏の先頭から振り返れます。<br>メーターは振り返りの再生中だけ表示します。</span></div>
     <div id="top" class="fan">
       <div id="readout">
         <div id="note">—</div>
@@ -117,7 +141,10 @@ tr.wrong td{color:var(--muted)}
         <div id="freq">&nbsp;</div>
         <div id="mode"></div>
       </div>
-      <canvas id="meter"></canvas>
+      <div id="meterWrap">
+        <canvas id="meter"></canvas>
+        <div id="blindNote" hidden><strong>ブラインド:オン</strong><br>弾いている間はメーターを表示しません。<br>記録を止めて振り返りの再生をすると、その位置の音程を表示します。</div>
+      </div>
     </div>
     <canvas id="graph"></canvas>
     <div class="graph-foot">
@@ -128,6 +155,7 @@ tr.wrong td{color:var(--muted)}
       <button id="graphLatest" class="mini" hidden>最新に戻る ▶</button>
       <label class="legend">縦の範囲
         <select id="yRange">
+          <option value="25">±25セント</option>
           <option value="50">±50セント</option>
           <option value="100">±100セント</option>
         </select></label>
@@ -204,70 +232,7 @@ tr.wrong td{color:var(--muted)}
   </section>
 
   <aside class="panel">
-    <h2>入力</h2>
-    <div class="row"><label for="device">入力デバイス</label>
-      <select id="device"><option value="">既定</option></select></div>
-    <div class="row"><label for="channel">チャンネル</label>
-      <select id="channel">
-        <option value="mix">ミックス</option>
-        <option value="L">左(IN1)</option>
-        <option value="R">右(IN2)</option>
-      </select></div>
-    <div class="hint">UR22のINPUT 2に挿した場合は「右(IN2)」が確実です。</div>
-    <div class="row"><label for="latency">音声処理の余裕</label>
-      <select id="latency">
-        <option value="playback">大きめ(途切れにくい)</option>
-        <option value="balanced">中</option>
-        <option value="interactive">小(反応が速い・途切れやすい)</option>
-      </select></div>
-    <div class="hint">振り返りや保存した音に「ぷつっ」という音が入るときは大きめにします。変更はページを開き直すと反映されます。</div>
-    <div class="row"><label for="dropFix">音の欠けのつなぎ目補正</label>
-      <select id="dropFix">
-        <option value="1">オン</option>
-        <option value="0">オフ</option>
-      </select></div>
-    <div class="hint">記録を止めたときに、音が欠けて「ぷつっ」となる箇所をなめらかにつなぎます(振り返りの再生とWAV保存に効きます)。オフでも欠けの回数は数えます。オフで記録したあとにオンにすると、直前の記録にも補正をかけます。</div>
-    <div class="row"><label for="source">入力の種類</label>
-      <select id="source">
-        <option value="inst">楽器</option>
-        <option value="voice">歌声</option>
-      </select></div>
-    <div class="hint">「歌声」にすると、大きなビブラートでも隣の音に切り替わりにくくなります。息の多い声で反応しにくいときは、「検出」の明瞭度の下限を0.75程度に下げてください。</div>
-
-    <h2>録音</h2>
-    <div class="row">
-      <button id="recBtn" disabled>● 録音開始</button>
-      <span id="recTime"></span>
-    </div>
-    <div class="row"><label for="recKbps">音質</label>
-      <select id="recKbps">
-        <option value="32">低(32kbps・約0.24MB/分)</option>
-        <option value="64">標準(64kbps・約0.48MB/分)</option>
-        <option value="128">高(128kbps・約0.96MB/分)</option>
-      </select></div>
-    <div class="row"><label for="recAuto">無音のときは一時停止</label>
-      <select id="recAuto">
-        <option value="1">オン(2秒後)</option>
-        <option value="0">オフ</option>
-      </select></div>
-    <div class="row">
-      <label class="legend" for="recLoad">保存した録音を読み込む</label>
-      <input id="recLoad" type="file" accept="audio/*,.webm,.ogg,.m4a" style="max-width:150px;font-size:11px">
-    </div>
-    <ul id="recList"></ul>
-    <h2>振り返り(直近の音)</h2>
-    <div class="row"><label for="ringSec">保持する長さ</label>
-      <select id="ringSec">
-        <option value="30">30秒(約6MB)</option>
-        <option value="60">1分(約12MB)</option>
-        <option value="120">2分(約23MB)</option>
-        <option value="300">5分(約58MB)</option>
-      </select></div>
-    <div class="row"><button id="saveRecent" disabled>直近の音をWAVで保存</button><span id="ringInfo" class="legend"></span></div>
-    <div class="hint">入力中は直近の音を常にメモリに保持します(録音ボタンは不要)。停止するとグラフをクリックした位置から聴き直せます。保持する長さを変えると、それまでの音は消えます。</div>
-    <div class="hint">「▶」で録音を再生しながら、針とグラフでズレを確認できます。録音全体の音程カーブも表示され、クリックした位置から再生できます。再生中は入力の解析とログの記録を止めます。</div>
-    <div class="hint">録音はこのページを閉じると消えます。残したい録音は「保存」してください。保存したファイルを読み込むと、ログの各音と再び対応づけられます(ファイル名は変えないでください)。</div>
-
+    <div class="box">
     <h2>メトロノーム</h2>
     <div class="row">
       <button id="metroBtn">▶ 鳴らす</button>
@@ -287,35 +252,13 @@ tr.wrong td{color:var(--muted)}
         <option value="0.3">中</option>
         <option value="0.6">大</option>
       </select></div>
-    <div class="row"><label for="metroLink">開始・停止と連動</label>
+    <div class="row"><label for="metroLink">記録と連動</label>
       <select id="metroLink"><option value="0">しない</option><option value="1">する</option></select></div>
     <div class="row"><label for="metroMute">クリックの瞬間は解析しない</label>
       <select id="metroMute"><option value="0">しない</option><option value="1">する(マイク入力向け)</option></select></div>
     <div class="hint">マイクで拾っているとクリック音を検出してしまうので、その場合は「解析しない」を「する」にしてください。ライン入力なら不要です。</div>
-
-    <h2>判定</h2>
-    <div class="row"><label for="a4">基準ピッチ A4 (Hz)</label><input id="a4" type="number" min="415" max="466" step="0.5"></div>
-    <div class="row"><label for="thr">閾値 (±セント)</label><input id="thr" type="number" min="1" max="49" step="1"></div>
-    <div class="row"><label for="beepOn">エラー音</label>
-      <select id="beepOn"><option value="1">オン</option><option value="0">オフ</option></select></div>
-    <div class="row"><label for="beepMode">鳴らし方</label>
-      <select id="beepMode">
-        <option value="once">1音につき1回</option>
-        <option value="cont">ずれている間くり返す</option>
-      </select></div>
-    <div class="hint">高い音=シャープ、低い音=フラットで鳴ります。</div>
-    <div class="row"><label for="centsDigits">セントの表示単位</label>
-      <select id="centsDigits">
-        <option value="1">1セント</option>
-        <option value="0.1">0.1セント</option>
-      </select></div>
-    <div class="hint">表示だけを丸めます。判定・集計・CSVは0.1セント単位のまま計算します。</div>
-    <div class="row"><label for="meterStyle">メーターの形</label>
-      <select id="meterStyle">
-        <option value="fan">扇形(アナログ風)</option>
-        <option value="bar">横棒</option>
-      </select></div>
-
+    </div>
+    <div class="box">
     <h2>正しい音(参照音)</h2>
     <div class="row"><label for="refOct">鳴らす高さ</label>
       <select id="refOct">
@@ -338,18 +281,24 @@ tr.wrong td{color:var(--muted)}
       </span>
     </div>
     <div class="hint">スピーカーで低音が聞こえにくいときは「1オクターブ上」にしてください。ドローンはライン入力(UR22など)で使ってください。マイク入力だとドローン自体を検出してしまいます。</div>
-
-    <h2>検出</h2>
-    <div class="row"><label for="volDb">音量の下限 (dBFS)</label><input id="volDb" type="number" min="-90" max="-10" step="1"></div>
-    <div class="row"><label for="clarity">明瞭度の下限</label><input id="clarity" type="number" min="0.5" max="0.99" step="0.01"></div>
-    <div class="hint">反応しにくいときは音量の下限を下げてください。誤検出が多いときは明瞭度の下限を上げてください。</div>
-    <div class="row"><label for="hideSlide">グラフでスライド中を隠す</label>
-      <select id="hideSlide"><option value="1">オン</option><option value="0">オフ</option></select></div>
-    <div class="hint">オンにすると、スライドで通過している途中の音程をグラフに描きません。着地した後の補正やビブラートは表示します。ログの記録には影響しません。</div>
-
-    <h2>設定</h2>
-    <div class="row"><button id="resetSettings">設定を初期値に戻す</button></div>
-    <div class="hint">入力デバイスとチャンネル以外の設定を初期値に戻します。記録や録音は消えません。</div>
+    </div>
+    <div class="box">
+    <h2>録音</h2>
+    <div class="row">
+      <button id="recBtn" disabled>● 録音開始</button>
+      <span id="recTime"></span>
+    </div>
+    <div class="row">
+      <label class="legend" for="recLoad">保存した録音を読み込む</label>
+      <input id="recLoad" type="file" accept="audio/*,.webm,.ogg,.m4a" style="max-width:150px;font-size:11px">
+    </div>
+    <ul id="recList"></ul>
+    <h2>振り返り(直近の音)</h2>
+    <div class="row"><button id="saveRecent" disabled>直近の音をWAVで保存</button><span id="ringInfo" class="legend"></span></div>
+    <div class="hint">入力中は直近の音を常にメモリに保持します(録音ボタンは不要)。停止するとグラフをクリックした位置から聴き直せます。保持する長さは「⚙ 設定」で変えられます。</div>
+    <div class="hint">「▶」で録音を再生しながら、針とグラフでズレを確認できます。録音全体の音程カーブも表示され、クリックした位置から再生できます。再生中は入力の解析とログの記録を止めます。</div>
+    <div class="hint">録音はこのページを閉じると消えます。残したい録音は「保存」してください。保存したファイルを読み込むと、ログの各音と再び対応づけられます(ファイル名は変えないでください)。</div>
+    </div>
   </aside>
 
   <section class="panel full">
@@ -420,6 +369,97 @@ tr.wrong td{color:var(--muted)}
     </div>
   </section>
 </main>
+<div id="settingsOverlay" hidden></div>
+<div id="settingsPanel" hidden role="dialog" aria-label="設定">
+  <div class="sp-head"><strong>設定</strong><button id="settingsClose" class="mini">閉じる ✕</button></div>
+    <details class="sgroup"><summary>入力</summary>
+    <div class="row"><label for="channel">チャンネル</label>
+      <select id="channel">
+        <option value="mix">ミックス</option>
+        <option value="L">左(IN1)</option>
+        <option value="R">右(IN2)</option>
+      </select></div>
+    <div class="hint">UR22のINPUT 2に挿した場合は「右(IN2)」が確実です。</div>
+    <div class="row"><label for="latency">音声処理の余裕</label>
+      <select id="latency">
+        <option value="playback">大きめ(途切れにくい)</option>
+        <option value="balanced">中</option>
+        <option value="interactive">小(反応が速い・途切れやすい)</option>
+      </select></div>
+    <div class="hint">振り返りや保存した音に「ぷつっ」という音が入るときは大きめにします。変更はページを開き直すと反映されます。</div>
+    <div class="row"><label for="dropFix">音の欠けのつなぎ目補正</label>
+      <select id="dropFix">
+        <option value="1">オン</option>
+        <option value="0">オフ</option>
+      </select></div>
+    <div class="hint">記録を止めたときに、音が欠けて「ぷつっ」となる箇所をなめらかにつなぎます(振り返りの再生とWAV保存に効きます)。オフでも欠けの回数は数えます。オフで記録したあとにオンにすると、直前の記録にも補正をかけます。</div>
+    <div class="row"><label for="source">入力の種類</label>
+      <select id="source">
+        <option value="inst">楽器</option>
+        <option value="voice">歌声</option>
+      </select></div>
+    <div class="hint">「歌声」にすると、大きなビブラートでも隣の音に切り替わりにくくなります。息の多い声で反応しにくいときは、「検出」の明瞭度の下限を0.75程度に下げてください。</div>
+    </details>
+    <details class="sgroup"><summary>判定・表示</summary>
+    <div class="row"><label for="a4">基準ピッチ A4 (Hz)</label><input id="a4" type="number" min="415" max="466" step="0.5"></div>
+    <div class="row"><label for="thr">閾値 (±セント)</label><input id="thr" type="number" min="1" max="49" step="1"></div>
+    <div class="row"><label for="beepOn">エラー音</label>
+      <select id="beepOn"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="row"><label for="beepMode">鳴らし方</label>
+      <select id="beepMode">
+        <option value="once">1音につき1回</option>
+        <option value="cont">ずれている間くり返す</option>
+      </select></div>
+    <div class="hint">高い音=シャープ、低い音=フラットで鳴ります。</div>
+    <div class="row"><label for="centsDigits">セントの表示単位</label>
+      <select id="centsDigits">
+        <option value="1">1セント</option>
+        <option value="0.1">0.1セント</option>
+      </select></div>
+    <div class="hint">表示だけを丸めます。判定・集計・CSVは0.1セント単位のまま計算します。</div>
+    <div class="row"><label for="meterStyle">メーターの形</label>
+      <select id="meterStyle">
+        <option value="fan">扇形(アナログ風)</option>
+        <option value="bar">横棒</option>
+      </select></div>
+
+    <div class="row"><label for="hideSlide">グラフでスライド中を隠す</label>
+      <select id="hideSlide"><option value="1">オン</option><option value="0">オフ</option></select></div>
+    <div class="hint">オンにすると、スライドで通過している途中の音程をグラフに描きません。着地した後の補正やビブラートは表示します。ログの記録には影響しません。</div>
+    </details>
+    <details class="sgroup"><summary>検出</summary>
+    <div class="row"><label for="volDb">音量の下限 (dBFS)</label><input id="volDb" type="number" min="-90" max="-10" step="1"></div>
+    <div class="row"><label for="clarity">明瞭度の下限</label><input id="clarity" type="number" min="0.5" max="0.99" step="0.01"></div>
+    <div class="hint">反応しにくいときは音量の下限を下げてください。誤検出が多いときは明瞭度の下限を上げてください。</div>
+
+    </details>
+    <details class="sgroup"><summary>録音・振り返り</summary>
+    <div class="row"><label for="recKbps">音質</label>
+      <select id="recKbps">
+        <option value="32">低(32kbps・約0.24MB/分)</option>
+        <option value="64">標準(64kbps・約0.48MB/分)</option>
+        <option value="128">高(128kbps・約0.96MB/分)</option>
+      </select></div>
+    <div class="row"><label for="recAuto">無音のときは一時停止</label>
+      <select id="recAuto">
+        <option value="1">オン(2秒後)</option>
+        <option value="0">オフ</option>
+      </select></div>
+    <div class="row"><label for="ringSec">保持する長さ</label>
+      <select id="ringSec">
+        <option value="30">30秒(約6MB)</option>
+        <option value="60">1分(約12MB)</option>
+        <option value="120">2分(約23MB)</option>
+        <option value="300">5分(約58MB)</option>
+      </select></div>
+    <div class="hint">保持する長さを変えると、それまでの音は消えます。</div>
+    </details>
+    <div class="sp-foot">
+    <div class="row"><button id="resetSettings">設定を初期値に戻す</button></div>
+    <div class="hint">入力デバイスとチャンネル以外の設定を初期値に戻します。記録や録音は消えません。</div>
+    </div>
+</div>
+
 
 <script>
 "use strict";
@@ -478,9 +518,9 @@ const WIN_CENTER_MS = 43;           // 解析窓(4096サンプル)の中央ま�
 const ANALYZE_HOP_SEC = 0.02;       // 読み込んだ録音を後から解析するときの間隔
 
 /* ---------- 設定の保存 ---------- */
-const DEFAULTS = {a4:440, thr:10, beepOn:true, beepMode:'once', volDb:-58, clarity:0.85, channel:'mix',
+const DEFAULTS = {a4:440, thr:10, beepOn:false, beepMode:'once', volDb:-58, clarity:0.85, channel:'mix',
                   deviceId:'', sortBy:'pitch', groupBy:'note', viewMode:'all', refOct:'0', refVol:'0.16', droneNote:'4', droneOct:'1',
-                  recKbps:'64', recAuto:'1', rcZoom:'30', hideSlide:'1', centsDigits:'1', scope:'session', graphSec:'10', meterStyle:'fan', ringSec:'60', yRange:'50', source:'inst', bpm:60, metroBeats:'4', metroVol:'0.3', metroLink:'0', metroMute:'0', blind:'0', micOn:'1', latency:'playback', dropFix:'1',
+                  recKbps:'64', recAuto:'1', rcZoom:'30', hideSlide:'1', centsDigits:'1', scope:'session', graphSec:'10', meterStyle:'fan', ringSec:'60', yRange:'25', source:'inst', bpm:120, metroBeats:'4', metroVol:'0.3', metroLink:'0', metroMute:'0', blind:'0', micOn:'1', latency:'playback', dropFix:'1',
                   taskType:'scale', taskRoot:'4', taskRootOct:'1', taskScale:'major', taskLo:'28', taskHi:'40',
                   taskOrder:'updown', taskSeq:''};
 function loadJSON(key, fallback){
@@ -496,7 +536,7 @@ const $ = id => document.getElementById(id);
 const el = {
   status:$('status'), note:$('note'), cents:$('cents'), freq:$('freq'), mode:$('mode'),
   meter:$('meter'), graph:$('graph'), device:$('device'), channel:$('channel'),
-  a4:$('a4'), thr:$('thr'), beepOn:$('beepOn'), beepMode:$('beepMode'), volDb:$('volDb'), clarity:$('clarity'),
+  blindNote:$('blindNote'), a4:$('a4'), thr:$('thr'), beepOn:$('beepOn'), beepMode:$('beepMode'), volDb:$('volDb'), clarity:$('clarity'),
   sortBy:$('sortBy'), groupBy:$('groupBy'), sumTitle:$('sumTitle'), sumKey:$('sumKey'),
   sumBody:document.querySelector('#sumTable tbody'), logBody:document.querySelector('#logTable tbody'),
   logCount:$('logCount'), recBtn:$('recBtn'), recTime:$('recTime'), recList:$('recList'), recLoad:$('recLoad'),
@@ -959,7 +999,7 @@ function holdSeries(n, getT, getMF){
   }
   return out;
 }
-const yRange = () => parseFloat(S.yRange) || 50;   // グラフの縦の範囲(±セント)
+const yRange = () => parseFloat(S.yRange) || 25;   // グラフの縦の範囲(±セント)
 function midiFloat(f){ return 69 + 12 * Math.log2(f / S.a4); }
 function midiToFreq(m){ return S.a4 * Math.pow(2, (m - 69) / 12); }
 function noteName(midi){ return NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1); }
@@ -1603,7 +1643,7 @@ function newNote(midi, t0){
 }
 
 function checkBeep(n, now){
-  if (!S.beepOn || blindActive() || n.samples.length < 4) return;   // ブラインド中はエラー音も鳴らさない
+  if (!S.beepOn || S.blind === '1' || n.samples.length < 4) return;   // ブラインド中はエラー音も鳴らさない
   const med = median(n.samples.slice(-6));
   if (Math.abs(med) <= S.thr) return;
   if (S.beepMode === 'once'){
@@ -1902,7 +1942,8 @@ function drawGraph(now, latest, cursor){
   g.fillStyle = 'rgba(76,195,138,0.10)';
   g.fillRect(padL, Y(S.thr), w - padL - padR, Y(-S.thr) - Y(S.thr));
   g.strokeStyle = '#3a404b'; g.fillStyle = '#8b919c'; g.font = '11px system-ui'; g.textAlign = 'right';
-  for (const v of [-YR, -YR / 2, 0, YR / 2, YR]){
+  const mid = Number.isInteger(YR / 2) ? YR / 2 : 10;   // ±25のときは目盛りを±10に置く
+  for (const v of [-YR, -mid, 0, mid, YR]){
     g.beginPath(); g.moveTo(padL, Y(v)); g.lineTo(w - padR, Y(v)); g.stroke();
     g.fillText(v > 0 ? '+' + v : String(v), padL - 4, Y(v) + 4);
   }
@@ -2174,7 +2215,8 @@ function updateReadout(realNow, now){
       span.push(p);
     }
   }
-  const live = span.length >= 1 && realNow - span[0].t < SMOOTH_MS;   // 弾いている間はチューナーの表示を優先する
+  // 弾いている間はチューナーの表示を優先する。ただしブラインドがオンのときは、弾いている音は表示しない(振り返りの音だけ表示する)
+  const live = S.blind !== '1' && span.length >= 1 && realNow - span[0].t < SMOOTH_MS;
   const rd = !live && reviewAvailable() ? reviewReading() : null;
   if (rd){
     el.note.textContent = noteName(rd.midi);
@@ -2197,8 +2239,10 @@ function updateReadout(realNow, now){
     el.freq.textContent = f.toFixed(S.centsDigits === '0.1' ? 2 : 1) + ' Hz';
     drawMeter(c);
   } else {
+    if (S.blind === '1'){ el.note.textContent = '—'; el.note.className = ''; el.cents.textContent = '\u00a0'; el.freq.textContent = '\u00a0'; }
     drawMeter(null);
   }
+  el.blindNote.hidden = S.blind !== '1';
   const cursor = reviewAvailable() ? rv.cursor : null;
   const viewEnd = graphViewEnd(now, cursor);
   $('graphLatest').hidden = gview.follow;
@@ -3079,6 +3123,12 @@ $('resetSettings').addEventListener('click', () => {
 });
 
 /* ---------- 開始 ---------- */
+// 設定パネルの開閉
+function openSettings(on){ $('settingsPanel').hidden = !on; $('settingsOverlay').hidden = !on; }
+$('settingsBtn').addEventListener('click', e => { openSettings(true); e.currentTarget.blur(); });
+$('settingsClose').addEventListener('click', () => openSettings(false));
+$('settingsOverlay').addEventListener('click', () => openSettings(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settingsPanel').hidden) openSettings(false); });
 $('ringBtn').addEventListener('click', e => { toggleRec(); e.currentTarget.blur(); });
 $('micBtn').addEventListener('click', e => { setMic(!running); e.currentTarget.blur(); });
 $('blindBtn').addEventListener('click', e => { S.blind = S.blind === '1' ? '0' : '1'; saveSettings(); applyBlind(); e.currentTarget.blur(); });
