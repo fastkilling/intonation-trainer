@@ -1,7 +1,8 @@
 /* pitch.js: FFT・音程検出(MPM)・音名の計算
-   提供: fftN, fftPrepare, fft, allocBuffers, detect, detectCore, midiFloat, midiToFreq, noteName, degName, parseNote, median, fmtC, cls, r1
+   提供: fftN, fftPrepare, fft, allocBuffers, detect, detectAdaptive, detectCore, midiFloat, midiToFreq, noteName, degName, parseNote, median, fmtC, cls, r1
    依存: config.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- FFT(基数2) ---------- */
@@ -52,32 +53,44 @@ function allocBuffers(){
 
 function detect(an){
   an.getFloatTimeDomainData(xbuf);
-  return detectCore();
+  return detectAdaptive();
 }
 
-// xbuf に入っている N サンプルから基本周波数を求める
-function detectCore(){
+/* 高めの音は短い窓(約43ms)で解析して反応を速くする。短い窓で SHORT_MIN_F 以上の音が
+   取れなかったとき(低い音・弾き始め)は、通常の窓(約85ms)で解析し直す */
+function detectAdaptive(){
+  const r = detectCore(SHORT_N);
+  if (r.valid && r.freq >= SHORT_MIN_F){ r.win = SHORT_N; return r; }
+  const r2 = detectCore(N);
+  r2.win = N;
+  return r2;
+}
+
+// xbuf の末尾 L サンプル(既定は全体 N)から基本周波数を求める
+function detectCore(L){
+  L = L || N;
+  const off = N - L;
   let mean = 0;
-  for (let k = 0; k < N; k++) mean += xbuf[k];
-  mean /= N;
+  for (let k = 0; k < L; k++) mean += xbuf[off + k];
+  mean /= L;
   let sumSq = 0;
-  for (let k = 0; k < N; k++){ const v = xbuf[k] - mean; xr[k] = v; sumSq += v * v; }
-  const db = 20 * Math.log10(Math.sqrt(sumSq / N) + 1e-12);
+  for (let k = 0; k < L; k++){ const v = xbuf[off + k] - mean; xr[k] = v; sumSq += v * v; }
+  const db = 20 * Math.log10(Math.sqrt(sumSq / L) + 1e-12);
   if (db < S.volDb) return {db, valid:false};
 
-  // 自己相関を FFT で計算
+  // 自己相関を FFT で計算(M は 2N なので、L ≤ N なら折り返しは起きない)
   re.fill(0); im.fill(0);
-  for (let k = 0; k < N; k++) re[k] = xr[k];
+  for (let k = 0; k < L; k++) re[k] = xr[k];
   fft(re, im);
   for (let k = 0; k < M; k++){ re[k] = re[k] * re[k] + im[k] * im[k]; im[k] = 0; }
   fft(re, im); // 実偶関数なので順変換で逆変換の代わりになる(M倍)
 
   prefix[0] = 0;
-  for (let k = 0; k < N; k++) prefix[k + 1] = prefix[k] + xr[k] * xr[k];
-  const maxLag = Math.min(Math.floor(sr / MIN_F), N - 2);
+  for (let k = 0; k < L; k++) prefix[k + 1] = prefix[k] + xr[k] * xr[k];
+  const maxLag = Math.min(Math.floor(sr / MIN_F), L - 2);
   const minLag = Math.max(2, Math.floor(sr / MAX_F));
   for (let t = 0; t <= maxLag + 1; t++){
-    const m = prefix[N - t] + prefix[N] - prefix[t];
+    const m = prefix[L - t] + prefix[L] - prefix[t];
     nsdf[t] = m > 0 ? 2 * (re[t] / M) / m : 0;
   }
 

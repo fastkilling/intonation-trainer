@@ -1,7 +1,8 @@
 /* storage.js: IndexedDB への保存・集計・月/年へのまとめ
    提供: RETAIN_DAYS, SESSION_ID, db, baseOther, totalsMaps, sessionStats, storedCount30, idbReq, idbDone, dbOpen, newStat, addStat, mergeStat, statKeys, emptyMaps, addToMaps, migrateLegacy, monthPeriod, splitKey, periodLabel, rollNotesToMonths, rollMonthsToYears, rollover, periodMaps, loadBase, storeNote, getStoredNotes, loadNotesForRec, initStorage
    依存: config.js, elements.js, pitch.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 記録の保存(IndexedDB) ---------- */

@@ -1,7 +1,8 @@
 /* sound.js: エラー音・参照音・ドローン
    提供: muteUntil, beep, bassWave, activeSources, getWave, refMidi, playRef, drone, updateDrone, toggleDrone
    依存: config.js, audio-input.js, pitch.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- エラー音 ---------- */

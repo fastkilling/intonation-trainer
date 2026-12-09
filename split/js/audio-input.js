@@ -1,7 +1,8 @@
 /* audio-input.js: AudioContext とマイク入力・入力デバイス・チャンネル
    提供: ctx, ensureCtx, stream, running, N, xbuf, start, stop, restart, listDevices, escapeHtml
    依存: config.js, elements.js, pitch.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 音声の土台 ---------- */
@@ -19,6 +20,7 @@ let N = 4096, sr = 48000, M = 8192;
 let xbuf, xr, re, im, prefix, nsdf;
 
 async function start(){
+  rvStop(); rv.cursor = null;
   try{
     ensureCtx();
     await ctx.resume();
@@ -41,7 +43,9 @@ async function start(){
     recDest = ctx.createMediaStreamDestination();
     tap.connect(recDest);
     allocBuffers();
+    await ringConnect();
     running = true;
+    if (S.metroLink === '1') metroStart();
     el.start.textContent = '停止';
     el.recBtn.disabled = !window.MediaRecorder;
     const track = stream.getAudioTracks()[0];
@@ -62,6 +66,8 @@ function stop(){
   cand = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   for (const n of [srcNode, splitter, tap]) { try{ if (n) n.disconnect(); }catch(e){} }
+  ringDisconnect();
+  if (S.metroLink === '1') metroStop();
   stream = null; srcNode = null; splitter = null; tap = null; analyser = null; recDest = null;
   try{ if (wakeLock) wakeLock.release(); }catch(e){}
   wakeLock = null;

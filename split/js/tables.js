@@ -1,7 +1,8 @@
 /* tables.js: 集計表・ログの表・CSV出力
-   提供: SCOPE_LABEL, currentMaps, statRow, summarize, fixText, renderTables, download, stamp, isoLocal, csvVal, sumHead, sumCells
+   提供: SCOPE_LABEL, currentMaps, statRow, summarize, fixText, renderTables, download, stamp, isoLocal, csvVal, sumHead, sumCells, applyMeterStyle, spaceTarget, typingTarget
    依存: config.js, elements.js, storage.js, sound.js, recorder.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 表 ---------- */
@@ -78,7 +79,8 @@ function renderTables(){
     const deg = e.deg ? (e.hit === false ? `${e.deg}<span class="dim">(目標${e.target})</span>` : e.deg) : '';
     const land = e.land === null || e.land === undefined ? '—' : `<span class="${cls(e.land)}">${fmtC(e.land)}</span>`;
     const fix = e.fix === undefined ? '—' : (e.fix === null ? '<span class="dim">未達</span>' : e.fix + 'ms');
-    html += `<tr${dat}${rowCls}><td>${time}</td><td>${e.note}</td><td>${deg}</td>` +
+    const shortMark = e.short ? '<span class="dim">(短)</span>' : '';
+    html += `<tr${dat}${rowCls}><td>${time}</td><td>${e.note}${shortMark}</td><td>${deg}</td>` +
             `<td class="${cls(e.cents)}">${fmtC(e.cents)}</td><td>${land}</td><td>${fix}</td>` +
             `<td><span class="btns">` +
             `<button class="mini" data-act="rec" data-i="${i}"${dis}>録音</button>` +
@@ -189,4 +191,62 @@ $('clearLog').addEventListener('click', async () => {
   sessionStats.note.clear(); sessionStats.deg.clear();
   baseOther = emptyMaps(); totalsMaps = emptyMaps(); periodMaps = new Map();
   renderTables(); renderRecs();
+});
+
+function applyMeterStyle(){ $('top').className = S.meterStyle === 'bar' ? '' : 'fan'; }
+
+/* ---------- キー操作 ---------- */
+// Space で開始・停止。文字や数値の入力中、選択欄を操作中は無視する
+function spaceTarget(e){
+  const t = e.target;
+  if (e.code !== 'Space' || e.ctrlKey || e.altKey || e.metaKey) return false;
+  if (t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+            (t.tagName === 'INPUT' && !['button','checkbox','radio','range','file'].includes(t.type)))) return false;
+  return true;
+}
+function typingTarget(e){
+  const t = e.target;
+  return !!(t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+            (t.tagName === 'INPUT' && !['button','checkbox','radio','range','file'].includes(t.type))));
+}
+document.addEventListener('keydown', e => {
+  if (spaceTarget(e)){
+    e.preventDefault();                  // ページのスクロールやボタンの押下を防ぐ
+    if (e.repeat) return;
+    if (running) stop(); else { rvStop(); start(); }
+    return;
+  }
+  // 振り返りの操作(停止中のみ)
+  if (typingTarget(e) || e.ctrlKey || e.altKey || e.metaKey || !reviewAvailable()) return;
+  if (e.code === 'Enter' || e.code === 'NumpadEnter'){ e.preventDefault(); if (!e.repeat) rvToggle(); }
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
+    e.preventDefault();
+    const step = (e.shiftKey ? 200 : 1000) * (e.code === 'ArrowLeft' ? -1 : 1);
+    const [, b] = reviewRange();
+    rvSetCursor((rv.cursor === null ? b : rv.cursor) + step);
+  }
+});
+el.graph.addEventListener('mousedown', e => {
+  if (!reviewAvailable() || !graphView) return;
+  const x = e.clientX - el.graph.getBoundingClientRect().left;
+  const {now, span, padL, padR, w} = graphView;
+  if (x < padL || x > w - padR) return;
+  rvSetCursor(now - (1 - (x - padL) / (w - padL - padR)) * span);
+});
+document.addEventListener('keyup', e => { if (spaceTarget(e)) e.preventDefault(); });
+
+/* ---------- 設定の初期化 ---------- */
+$('resetSettings').addEventListener('click', () => {
+  if (!confirm('入力デバイスとチャンネル以外の設定を初期値に戻しますか?')) return;
+  const keep = {deviceId:S.deviceId, channel:S.channel};
+  Object.assign(S, DEFAULTS, keep);
+  saveSettings();
+  // ページを読み込み直さずに画面の値だけを戻す(セッションや録音はそのまま)
+  const ids = ['a4','thr','beepMode','volDb','clarity','sortBy','groupBy','refOct','refVol','droneNote','droneOct',
+               'recKbps','recAuto','taskType','taskRoot','taskRootOct','taskScale','taskLo','taskHi','taskOrder','taskSeq',
+               'hideSlide','centsDigits','scope','rcZoom','graphSec','meterStyle',
+               'bpm','metroBeats','metroVol','metroLink','metroMute'];
+  for (const id of ids){ const c = $(id); if (c && !c.disabled) c.value = S[id]; }
+  $('beepOn').value = S.beepOn ? '1' : '0';
+  showTaskType(); updateDrone(); renderTables(); renderTask(); applyMeterStyle();
 });

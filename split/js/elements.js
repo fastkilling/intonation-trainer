@@ -1,7 +1,8 @@
 /* elements.js: 画面の要素の取得と設定欄の結び付け
    提供: el, bindSettings
    依存: config.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 要素 ---------- */
@@ -36,6 +37,22 @@ function bindSettings(){
   el.refOct.value = S.refOct; el.refVol.value = S.refVol;
   el.droneNote.value = S.droneNote; el.droneOct.value = S.droneOct;
   el.recKbps.value = S.recKbps; el.recAuto.value = S.recAuto;
+  $('meterStyle').value = S.meterStyle; applyMeterStyle();
+  $('meterStyle').addEventListener('change', () => { S.meterStyle = $('meterStyle').value; saveSettings(); applyMeterStyle(); });
+  for (const id of ['ringSec','metroBeats','metroVol','metroLink','metroMute']){
+    $(id).value = S[id];
+    $(id).addEventListener('change', () => { S[id] = $(id).value; saveSettings(); if (id === 'ringSec' && ctx && !running){ ringAlloc(); } });
+  }
+  $('bpm').value = S.bpm;
+  $('bpm').addEventListener('change', () => {
+    const v = parseFloat($('bpm').value);
+    S.bpm = Math.min(300, Math.max(30, isNaN(v) ? 60 : Math.round(v)));
+    $('bpm').value = S.bpm; saveSettings();
+  });
+  $('metroBtn').addEventListener('click', () => { metro.on ? metroStop() : metroStart(); });
+  $('saveRecent').addEventListener('click', saveRecentWav);
+  $('graphSec').value = S.graphSec;
+  $('graphSec').addEventListener('change', () => { S.graphSec = $('graphSec').value; saveSettings(); });
   $('scope').value = S.scope;
   $('scope').addEventListener('change', () => { S.scope = $('scope').value; saveSettings(); renderTables(); });
   $('centsDigits').value = S.centsDigits;

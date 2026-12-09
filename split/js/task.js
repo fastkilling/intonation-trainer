@@ -1,7 +1,8 @@
 /* task.js: 課題モード(スケール・音列・判定)
    提供: task, showTaskType, buildTask, startTask, endTask, taskSummary, renderTask, taskJudge
    依存: config.js, elements.js, pitch.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 課題モード ---------- */

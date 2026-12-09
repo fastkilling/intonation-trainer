@@ -1,7 +1,8 @@
 /* recorder.js: 録音・無音時の一時停止・録音一覧・部分再生
    提供: recorder, RECS, DECODED, pickMime, startRec, stopRec, recTimeAt, recWake, recAutoPause, recFileName, fmtDate, fmtDur, fmtClock, renderRecs, getDecoded, stopPlayback, playSnippet
    依存: config.js, elements.js, audio-input.js, playback.js, segmenter.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 録音 ---------- */

@@ -1,7 +1,8 @@
 /* playback.js: 録音の再生と解析・録音全体の音程カーブ
-   提供: pbAn, pbEl, getPbAnalyser, pbOpen, rcEl, analyzeRecording, rcView, rcCache, rcCacheKey, drawRecCurve, drawRcCursor, drawRecCurveBody, pbStopSource, pbStartAt, pbPos, pbPause, pbClose, pbUpdateUI, highlightRows, processPlayback
+   提供: pbAn, pbEl, getPbAnalyser, pbOpen, rcEl, analyzeRecording, rcView, rcCache, rcCacheKey, drawRecCurve, drawRcHover, drawRcCursor, drawRecCurveBody, pbStopSource, pbStartAt, pbPos, pbPause, pbClose, pbUpdateUI, highlightRows, processPlayback
    依存: config.js, elements.js, pitch.js, recorder.js, graph.js
-   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。 */
+   読み込み順は index.html を参照。各ファイルは同じグローバル領域で変数と関数を共有する。
+   このファイルは 1ファイル版(../index.html)から自動で切り出したもの。 */
 "use strict";
 
 /* ---------- 録音を再生しながら解析 ---------- */
@@ -56,7 +57,7 @@ async function analyzeRecording(id, buf){
         const p = i * hop;
         if (ch1) for (let k = 0; k < N; k++) xbuf[k] = (ch0[p + k] + ch1[p + k]) * 0.5;
         else xbuf.set(ch0.subarray(p, p + N));
-        const d = detectCore();
+        const d = detectAdaptive();
         T[i] = (p + N / 2) / sr;
         Mv[i] = d.valid ? midiFloat(d.freq) : NaN;
         i++;
@@ -99,6 +100,7 @@ function drawRecCurve(){
     const dpr = window.devicePixelRatio || 1;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawRcCursor(g, X, padT, padB, h);
+    drawRcHover(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB);
     return;
   }
   g.clearRect(0, 0, w, h);
@@ -109,6 +111,20 @@ function drawRecCurve(){
     rcCacheKey = key;
   }
   drawRcCursor(g, X, padT, padB, h);
+  drawRcHover(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB);
+}
+// 録音全体のカーブ上でマウスを乗せた位置の音程を表示する
+function drawRcHover(g, w, h, r, t0, t1, X, Y, padL, padR, padT, padB){
+  if (!r || !r.curve) return;
+  const {t, m} = r.curve, mask = S.hideSlide === '1' ? r.curve.mask : null;
+  drawHover(g, rcEl, padL, padR, padT, padB, w, h, x => {
+    const tt = t0 + (x - padL) / (w - padL - padR) * (t1 - t0);
+    const k = nearestIndex(t.length, i => t[i], tt, i => m[i] === m[i] && (!mask || mask[i]));
+    if (k < 0 || Math.abs(X(t[k]) - x) > 6) return null;
+    const midi = Math.round(m[k]), c = (m[k] - midi) * 100;
+    const sec = t[k], mm = Math.floor(sec / 60), ss = (sec % 60).toFixed(1).padStart(4, '0');
+    return {x:X(t[k]), y:Y(Math.max(-50, Math.min(50, c))), midi, c, sub:`録音の ${mm}:${ss}`};
+  });
 }
 function drawRcCursor(g, X, padT, padB, h){
   const px = X(pbPos());
@@ -214,10 +230,11 @@ function processPlayback(now){
   if (r.valid){
     pbWasInvalid = false;
     const mf = midiFloat(r.freq), midi = Math.round(mf);
-    recent.push({t:now, mf, f:r.freq});
-    graphPts.push({t:now, c:(mf - midi) * 100, m:midi});
+    const vt = vNow(now);
+    recent.push({t:vt, mf, f:r.freq});
+    graphPts.push({t:vt, c:(mf - midi) * 100, m:midi});
   } else if (!pbWasInvalid){
-    pbWasInvalid = true; graphPts.push({t:now, c:null});
+    pbWasInvalid = true; graphPts.push({t:vNow(now), c:null});
   }
 }
 

@@ -24,14 +24,22 @@ select,input[type=number],input[type=text]{background:#12141a;color:var(--text);
 input[type=number]{width:80px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .hint{color:var(--muted);font-size:11px;margin:2px 0 8px;line-height:1.5}
+#top{margin-bottom:10px}
+#top.fan{display:flex;align-items:center;gap:16px}
+#top.fan #readout{flex-direction:column;align-items:flex-start;gap:4px;min-width:190px}
+#top.fan #meter{flex:1;height:180px;min-width:0}
 #readout{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:8px}
+@media(max-width:700px){#top.fan{flex-direction:column;align-items:stretch}#top.fan #meter{flex:none;height:180px}}
 #note{font-size:64px;font-weight:700;min-width:150px;font-variant-numeric:tabular-nums}
 #cents{font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;min-width:140px}
 #freq{color:var(--muted);font-variant-numeric:tabular-nums}
 #mode{font-size:12px;color:var(--muted);margin-left:auto}
+#top.fan #mode{margin-left:0}
 canvas{width:100%;display:block;background:#101216;border-radius:6px}
-#meter{height:70px;margin-bottom:10px}
-#graph{height:200px}
+#meter{height:70px}
+#graph{height:220px;cursor:crosshair}
+.graph-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+kbd{border:1px solid #3a404b;border-radius:4px;padding:0 4px;font-size:11px;color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{color:var(--muted);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}

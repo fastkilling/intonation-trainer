@@ -10,20 +10,34 @@
 <header>
   <h1>音程トレーナー</h1>
   <button id="startBtn" class="primary">開始</button>
+  <span class="legend"><kbd>Space</kbd> で開始・停止</span>
   <span id="status">停止中</span>
 </header>
 
 <main>
   <section class="panel">
-    <div id="readout">
-      <div id="note">—</div>
-      <div id="cents">&nbsp;</div>
-      <div id="freq">&nbsp;</div>
-      <div id="mode"></div>
+    <div id="top" class="fan">
+      <div id="readout">
+        <div id="note">—</div>
+        <div id="cents">&nbsp;</div>
+        <div id="freq">&nbsp;</div>
+        <div id="mode"></div>
+      </div>
+      <canvas id="meter"></canvas>
     </div>
-    <canvas id="meter"></canvas>
     <canvas id="graph"></canvas>
-    <div class="legend">直近10秒の音程の推移。中央線が0セント、点線が閾値です。音が途切れたときや別の音に変わったときは線が切れます。</div>
+    <div class="graph-foot">
+      <span class="legend">音程の推移。中央線が0セント、点線が閾値です。マウスを乗せるとその位置の音程を表示します。停止中はグラフも止まります。
+        <span id="reviewHint" hidden><br>振り返り:グラフをクリックで位置を選択・<kbd>Enter</kbd> で再生/一時停止・<kbd>←</kbd><kbd>→</kbd> で1秒移動(<kbd>Shift</kbd>で0.2秒)・<kbd>Space</kbd> で入力に戻る</span></span>
+      <label class="legend">表示幅
+        <select id="graphSec">
+          <option value="5">5秒</option>
+          <option value="10">10秒</option>
+          <option value="20">20秒</option>
+          <option value="30">30秒</option>
+          <option value="60">60秒</option>
+        </select></label>
+    </div>
     <div id="pbBar" class="pbbar" hidden>
       <canvas id="recCurve"></canvas>
       <span id="pbLabel"></span>
@@ -120,8 +134,43 @@
       <input id="recLoad" type="file" accept="audio/*,.webm,.ogg,.m4a" style="max-width:150px;font-size:11px">
     </div>
     <ul id="recList"></ul>
+    <h2>振り返り(直近の音)</h2>
+    <div class="row"><label for="ringSec">保持する長さ</label>
+      <select id="ringSec">
+        <option value="30">30秒(約6MB)</option>
+        <option value="60">1分(約12MB)</option>
+        <option value="120">2分(約23MB)</option>
+        <option value="300">5分(約58MB)</option>
+      </select></div>
+    <div class="row"><button id="saveRecent" disabled>直近の音をWAVで保存</button><span id="ringInfo" class="legend"></span></div>
+    <div class="hint">入力中は直近の音を常にメモリに保持します(録音ボタンは不要)。停止するとグラフをクリックした位置から聴き直せます。保持する長さを変えると、それまでの音は消えます。</div>
     <div class="hint">「▶」で録音を再生しながら、針とグラフでズレを確認できます。録音全体の音程カーブも表示され、クリックした位置から再生できます。再生中は入力の解析とログの記録を止めます。</div>
     <div class="hint">録音はこのページを閉じると消えます。残したい録音は「保存」してください。保存したファイルを読み込むと、ログの各音と再び対応づけられます(ファイル名は変えないでください)。</div>
+
+    <h2>メトロノーム</h2>
+    <div class="row">
+      <button id="metroBtn">▶ 鳴らす</button>
+      <span><input id="bpm" type="number" min="30" max="300" step="1" style="width:70px"> BPM</span>
+    </div>
+    <div class="row"><label for="metroBeats">拍子</label>
+      <select id="metroBeats">
+        <option value="1">アクセントなし</option>
+        <option value="2">2拍子</option>
+        <option value="3">3拍子</option>
+        <option value="4">4拍子</option>
+        <option value="6">6拍子</option>
+      </select></div>
+    <div class="row"><label for="metroVol">音量</label>
+      <select id="metroVol">
+        <option value="0.15">小</option>
+        <option value="0.3">中</option>
+        <option value="0.6">大</option>
+      </select></div>
+    <div class="row"><label for="metroLink">開始・停止と連動</label>
+      <select id="metroLink"><option value="0">しない</option><option value="1">する</option></select></div>
+    <div class="row"><label for="metroMute">クリックの瞬間は解析しない</label>
+      <select id="metroMute"><option value="0">しない</option><option value="1">する(マイク入力向け)</option></select></div>
+    <div class="hint">マイクで拾っているとクリック音を検出してしまうので、その場合は「解析しない」を「する」にしてください。ライン入力なら不要です。</div>
 
     <h2>判定</h2>
     <div class="row"><label for="a4">基準ピッチ A4 (Hz)</label><input id="a4" type="number" min="415" max="466" step="0.5"></div>
@@ -140,6 +189,11 @@
         <option value="0.1">0.1セント</option>
       </select></div>
     <div class="hint">表示だけを丸めます。判定・集計・CSVは0.1セント単位のまま計算します。</div>
+    <div class="row"><label for="meterStyle">メーターの形</label>
+      <select id="meterStyle">
+        <option value="fan">扇形(アナログ風)</option>
+        <option value="bar">横棒</option>
+      </select></div>
 
     <h2>正しい音(参照音)</h2>
     <div class="row"><label for="refOct">鳴らす高さ</label>
@@ -171,6 +225,10 @@
     <div class="row"><label for="hideSlide">グラフでスライド中を隠す</label>
       <select id="hideSlide"><option value="1">オン</option><option value="0">オフ</option></select></div>
     <div class="hint">オンにすると、スライドで通過している途中の音程をグラフに描きません。着地した後の補正やビブラートは表示します。ログの記録には影響しません。</div>
+
+    <h2>設定</h2>
+    <div class="row"><button id="resetSettings">設定を初期値に戻す</button></div>
+    <div class="hint">入力デバイスとチャンネル以外の設定を初期値に戻します。記録や録音は消えません。</div>
   </aside>
 
   <section class="panel full">
@@ -235,6 +293,8 @@
 <script src="js/task.js"></script>
 <script src="js/segmenter.js"></script>
 <script src="js/graph.js"></script>
+<script src="js/review.js"></script>
+<script src="js/metronome.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/tables.js"></script>
 <script src="js/main.js"></script>
